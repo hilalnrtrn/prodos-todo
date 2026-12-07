@@ -47,11 +47,19 @@ Bu yüzden migration'lar geriye dönük uyumlu yazılır:
 
 Böylece eski kod, yeni şemayla da çalışmaya devam eder.
 
-### Bilinen sınır: migration'dan önceki bir sürüme geri dönmek
+### Açılışta migration ve rollback
 
-Konteyner her açılışta `alembic upgrade head` çalıştırır. Veritabanı, eski imajın tanımadığı bir revizyondaysa (ör. `0002`, görev önceliği) eski imaj `Can't locate revision identified by '0002'` hatası verir ve açılmaz. Bu, yerelde eski kodla denenerek doğrulandı.
+Konteyner her açılışta `python -m app.migrate` çalıştırır:
 
-Yani `0002` canlıya çıktıktan sonra, `0002`'den önceki bir etikete rollback **çalışmaz**. Şema eski kodla uyumludur (`priority` sütununun varsayılan değeri var); engel yalnızca açılıştaki migration komutudur. Kalıcı çözüm ayrı bir işte yapılacak.
+- Veritabanı bu imajın bildiği bir revizyondaysa (veya boşsa) şema `head`'e yükseltilir.
+- Veritabanı bu imajın **bilmediği, daha yeni** bir revizyondaysa (rollback durumu) migration atlanır, logda `migration_skipped` uyarısı (veritabanının ve imajın revizyonu) görünür ve uygulama yine başlar. Migration'lar geriye dönük uyumlu olduğu için eski kod yeni şemayla çalışır.
+- Diğer her hata (bağlantı, SQL, eksik `DATABASE_URL`) açılışı durdurur; logda yalnızca `migration_failed` ve hatanın türü görünür.
+
+### ⚠️ En eski güvenli geri dönüş noktası
+
+**v1.0.15 ve öncesindeki imajlara, `0002` (görev önceliği) migration'ı uygulandıktan sonra geri dönülemez.** O imajlar açılışta düz `alembic upgrade head` çalıştırır, `0002`'yi tanımaz ve `Can't locate revision identified by '0002'` hatasıyla açılmaz (yerelde eski kodla denenerek doğrulandı). Zaten yayınlanmış imajlar değiştirilemez.
+
+**En eski güvenli geri dönüş noktası, görev önceliğini ve bu düzeltmeyi getiren PR'ın sürümüdür:** bu PR `main`'e birleştikten sonra `deploy-prod` işi yeşil biten ilk CD koşusunun etiketi (v1.0.16'dan büyük bir `v1.0.N`). Rollback'te bundan daha eski bir etiket seçmeyin.
 
 ### Notlar
 
