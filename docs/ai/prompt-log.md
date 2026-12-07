@@ -44,14 +44,14 @@ Temiz çıkanlar: git geçmişinde gerçek sır yok; imajın ENV ve katman geçm
 | --- | --- | --- | --- |
 | 2026-12-07 | `ci.yml`: lint, test, build, audit, trivy, gitleaks + main'de publish; action'lar verdiğim SHA'larla | 7 SHA'yı `gh api` ile etiketlere karşı doğruladı (hepsi eşleşti). Test DB'si için parola yerine `POSTGRES_HOST_AUTH_METHOD: trust` (dosyada sır yok). APP_VERSION iş akışı seviyesinde tek yerde | Kabul. Yeni dal açma önerisini reddettim: mevcut `ci/pipeline` dalında çalışılsın |
 | 2026-12-07 | publish izinleri | Yalnızca `packages: write` yazılırsa checkout okuyamaz; iş seviyesi izin genel izni ezer. `contents: read` + `packages: write` | Kabul. Yeni yetki yine yalnızca packages: write |
-| 2026-12-07 | "Taranan imaj = gönderilen imaj" | Üç derleme aynı Dockerfile ve build-arg ile, GHA önbelleği paylaşılıyor. Byte-byte aynılık için imajı tar olarak taşımak gerekir; listede olmayan upload/download-artifact SHA'larını uydurmadı | Şimdilik kabul; açık soru olarak PR'da duruyor |
+| 2026-12-07 | "Taranan imaj = gönderilen imaj" | Üç derleme aynı Dockerfile ve build-arg ile, GHA önbelleği paylaşılıyor. Byte-byte aynılık için imajı tar olarak taşımak gerekir; listede olmayan upload/download-artifact SHA'larını uydurmadı | Şimdilik değiştirmedim: bilinen sınır (denetim #2) |
 
 ### Güvenlik denetimi: ci.yml (security-reviewer)
 
 | # | Seviye | Bulgu | Karar |
 | --- | --- | --- | --- |
 | 1 | Orta | SHA'lar etiketlerle eşleşiyor mu bilinmiyor | Zaten doğrulanmıştı (`gh api .../commits/<etiket>`) |
-| 2 | Orta | publish imajı yeniden derliyor; hash kilidi yok, taranan ile gönderilen farklı olabilir | Açık: karar bekliyor |
+| 2 | Orta | publish imajı yeniden derliyor; hash kilidi yok, taranan ile gönderilen farklı olabilir | Şimdilik değiştirilmedi. Bilinen sınır; sonraki iyileştirme: imajı artifact olarak taşımak (build'de tar, trivy ve publish aynı tar'ı kullanır) |
 | 3 | Düşük-Orta | publish GHA önbelleğine güveniyor (main'de çalışan zararlı paket önbelleği zehirleyebilir) | Düzeltildi: publish'te `cache-from` kaldırıldı, `no-cache: true`. Bedeli: yayın derlemesi her seferinde sıfırdan, birkaç dakika daha uzun |
 | 4 | Düşük | checkout token'ı `.git/config`'e yazıyor | Düzeltildi: tüm checkout'larda `persist-credentials: false` |
 | 5 | Düşük | pip-audit sürümsüz | Düzeltildi: `pip-audit==2.10.1` |
