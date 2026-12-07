@@ -1,0 +1,16 @@
+# Sırlar: asla commit'lenmez
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Araç önbellekleri
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
