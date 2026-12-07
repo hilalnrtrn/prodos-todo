@@ -1,5 +1,32 @@
 # Runbook
 
+## Deploy nasıl yapılır
+
+Deploy için elle komut çalıştırılmaz. Her şey `main`'e merge ile başlar.
+
+1. Dalda çalışın, PR açın.
+2. PR'daki altı kontrolün yeşil olmasını bekleyin, sonra merge edin.
+3. Actions sekmesinde **CI** koşusu başlar. Sonunda imaj GHCR'a gönderilir.
+4. CI bitince **CD** koşusu kendiliğinden başlar ve staging'e deploy eder.
+5. Staging sağlık kontrolü yeşil olunca koşu onay bekler.
+6. CD koşusunu açın. Başlıktaki commit'in `main`'in son commit'i olduğuna bakın.
+7. **Review deployments** → `production` → **Approve and deploy**.
+8. Production sağlık kontrolü yeşilse deploy bitti.
+
+Kontrol: tarayıcıda `/health` açın. `version` yeni etiketi, `db` `ok` göstermeli.
+
+## Hat kırıldıysa ilk bakılacak 3 yer
+
+1. **Actions'ta kırmızı iş ve adım.** Koşuyu açın, kırmızı işe tıklayın, kırmızı adımın logunu okuyun. Lint, test, trivy gibi adım adları sorunun türünü söyler.
+2. **Secret ve variable'lar.** Log `... tanımlı değil` diyorsa Settings → Environments altında hook secret'ına, Settings → Variables altında `STAGING_URL` / `PROD_URL`'e bakın.
+3. **Render paneli ve GHCR paketi.** Deploy isteği kabul edildi ama sağlık kontrolü kırmızıysa Render'da servisin **Events** ve **Logs** sekmesine bakın. İmaj etiketinin "Packages" listesinde olduğunu kontrol edin.
+
+## Uygulama düştüyse ilk bakılacak 3 yer
+
+1. **`/health` yanıtı.** Yanıt yoksa uygulama ayakta değil (ya da uyuyor; 1 dakika bekleyin). `503` ve `"db": "error"` dönüyorsa sorun veritabanı bağlantısında.
+2. **Render Logs.** Şunları arayın: `health_db_error` (veritabanına ulaşılamıyor), `unhandled_error` (kodda hata), `migration_failed` (açılışta migration kırıldı).
+3. **Neon paneli ve son deploy.** Veritabanı ayakta mı, ona bakın. Sorun son deploy'la başladıysa aşağıdaki adımlarla bir önceki sürüme geri alın.
+
 ## Geri alma
 
 ### Ne zaman kullanılır
@@ -66,7 +93,7 @@ Konteyner her açılışta `python -m app.migrate` çalıştırır:
 - Rollback, CD ile aynı sırayı (`concurrency: cd`) kullanır; ikisi asla aynı anda çalışmaz.
 - GitHub aynı sırada en fazla bir bekleyen koşu tutar. Bekleyen bir CD varken rollback başlatılırsa bekleyen CD iptal olur; tersi de olur (bekleyen rollback varken yeni CD gelirse rollback iptal olur). Bir koşu "Cancelled" görünürse durumu kontrol edip gerekiyorsa yeniden başlatın.
 - Production onayı bekleyen bir CD koşusu varsa rollback onun bitmesini bekler. Önce o CD koşusu reddedilir, sonra rollback çalışır.
-- Production'da tek onaylayıcı varsa ve "Prevent self-review" açıksa, rollback'i başlatan kişi kendi koşusunu onaylayamaz. Acil durumlar için ikinci bir onaylayıcı tanımlayın.
+- Şu an production'da tek onaylayıcı var (ben) ve "Prevent self-review" kapalı; rollback'i başlatan kişi kendi koşusunu onaylayabilir. Bu ayar açılırsa tek onaylayıcı kendi koşusunu onaylayamaz; o zaman ikinci bir onaylayıcı gerekir.
 - Staging rollback'i onay istemez. Bu bilinçli bir tercih: staging'de hız öncelikli.
 - `main`'e yeni bir merge olunca CD yeni sürümü tekrar deploy eder. Yani hata düzeltilmeden `main`'e merge etmeyin; yoksa hatalı sürüm geri gelir.
 - Deploy hook adresi elle kullanılmaz; shell geçmişine veya ekran paylaşımına düşebilir.
