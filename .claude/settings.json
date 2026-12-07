@@ -8,6 +8,16 @@
       "Read(./.env.development)",
       "Read(./.env.test)",
       "Read(./.env.*.local)",
+      "Read(./.env.prod)",
+      "Read(./.env.dev)",
+      "Read(./.env.stage)",
+      "Read(./.env.backup)",
+      "Read(./.env.bak)",
+      "Read(./.env.old)",
+      "Read(./.env.save)",
+      "Read(./.env.neon)",
+      "Read(./.env.render)",
+      "Read(./**/.env)",
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
       "Bash(git push origin main:*)"
@@ -22,6 +32,18 @@
     ]
   },
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Grep|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/block_env_read.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Edit|Write",
