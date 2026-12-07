@@ -2,6 +2,9 @@
 
 Sadece şunlar yazılır: zaman, yöntem, yol (path), durum kodu, süre.
 Yazılmayanlar: istek/cevap gövdesi, sorgu dizgisi (?a=b), header'lar, IP, hata mesajları.
+
+Yakalanmamış bir hata olursa sadece hatanın TÜRÜ yazılır (mesaj ve traceback değil):
+veritabanı hatalarının mesajı bağlantı adresi, kullanıcı adı veya kişisel veri içerebilir.
 """
 
 import json
@@ -11,8 +14,10 @@ import time
 from datetime import UTC, datetime
 
 from fastapi import Request
+from fastapi.responses import JSONResponse
 
 logger = logging.getLogger("app.request")
+error_logger = logging.getLogger("app.error")
 
 
 def setup_logging() -> None:
@@ -41,6 +46,11 @@ async def request_logging_middleware(request: Request, call_next):
         response = await call_next(request)
         status = response.status_code
         return response
+    except Exception as exc:  # noqa: BLE001 - hata dışarı fırlarsa uvicorn tam traceback basar
+        log_json(
+            error_logger, logging.ERROR, event="unhandled_error", error_type=type(exc).__name__
+        )
+        return JSONResponse(status_code=500, content={"detail": "Internal Server Error"})
     finally:
         log_json(
             logger,
