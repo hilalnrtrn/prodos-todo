@@ -69,3 +69,20 @@ Temiz çıkanlar: git geçmişinde gerçek sır yok; imajın ENV ve katman geçm
 | Tarih | Ne istedim | Claude ne önerdi | Kararım ve nedeni |
 | --- | --- | --- | --- |
 | 2026-12-08 | `cd.yml`: CI main'de yeşil bitince staging → /health → onaylı production → /health; etiket `v1.0.<CI run_number>`, hook adresi logda görünmesin, `permissions: {}`, üçüncü taraf action yok | `head_branch == 'main'` kontrolüne `event == 'push'` ve "aynı repo" şartı eklensin (fork'tan "main" adlı daldan PR da `head_branch == 'main'` gösterir). Checkout bile yok, sadece curl + jq. `concurrency: cd`, iptal yok. Sağlık kontrolünde ham gövde yazılmaz, sadece version/db | Kabul. Bilinen sınır: `workflow_run` yalnızca main'deki dosyayla çalışır, ilk gerçek test merge sonrası |
+
+### Güvenlik denetimi: cd.yml (security-reviewer, 2026-12-08)
+
+Temiz çıkanlar: script injection yok (`run:` içinde `${{ }}` yok), `permissions: {}`, PR/fork/main dışı koşular deploy edemiyor, secret veya değişken boşsa iş kırmızı oluyor.
+
+| # | Seviye | Bulgu | Karar |
+| --- | --- | --- | --- |
+| 1 | Orta | `production` environment yoksa GitHub korumasız oluşturur, onay beklenmez | GitHub ayarı (benim işim): reviewer, self-review engeli, yalnız `main`. README'ye yazıldı |
+| 2 | Orta | Hook'lar repo secret'ı olursa herhangi bir daldaki workflow okuyabilir, onay atlanır | Düzeltildi: `deploy-staging`'e `environment: staging`; hook'lar environment secret'ı olacak (README) |
+| 3 | Orta | `workflows: ["CI"]` sadece ada bakar | Düzeltildi: `workflow_run.path == '.github/workflows/ci.yml'` şartı |
+| 4 | Orta | Etiketle deploy; CI tekrar çalışırsa aynı etikete farklı imaj yazılır | Sonra: digest ile deploy ayrı PR (ci.yml da değişmeli). README'de bilinen sınır |
+| 5 | Düşük | Eski CI koşusu tekrar çalışırsa eski sürüm deploy edilir; concurrency yorumu yanlıştı | Düzeltildi: `run-name`'de etiket + commit SHA, loga commit yazılıyor, yorum düzeltildi |
+| 6 | Düşük | curl hata metni maskelenmemiş bir hook parçası taşıyabilir; adres komut satırında | Düzeltildi: stderr loga gitmez, sadece HTTP kodu; adres stdin ile `--config -` |
+| 7 | Düşük | Deploy isteğinde zaman aşımı yok | Düzeltildi: `--max-time 30`, `--retry` bilerek yok (çift deploy) |
+| 8 | Düşük | `/health`'ten gelen değerler loga workflow komutu sokabilir | Düzeltildi: `tr -cd 'A-Za-z0-9._-'` ve 40 karakter sınırı |
+| 9 | Bilgi | Sağlık adresi http olabilir | Düzeltildi: `https://` şartı ve `--proto '=https'` |
+| 12 | Bilgi | README hook'u elle çağırmayı öneriyordu | Düzeltildi: geri alma Render panelinden |

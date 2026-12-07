@@ -23,11 +23,15 @@ Render'ın ücretsiz katmanı boşta kalınca uyur; ilk istek yaklaşık 1 dakik
 
 ### Elle kurulacaklar (GitHub repo ayarları)
 
-- Secrets: `RENDER_STAGING_DEPLOY_HOOK`, `RENDER_PROD_DEPLOY_HOOK`
-- Variables: `STAGING_URL`, `PROD_URL`
-- Environment: `production`, en az bir required reviewer ile
+- Environment `staging`: secret `RENDER_STAGING_DEPLOY_HOOK`, deployment branch yalnızca `main`.
+- Environment `production`: secret `RENDER_PROD_DEPLOY_HOOK`, en az bir required reviewer, "Prevent self-review" açık, deployment branch yalnızca `main`.
+- Hook'lar repo secret'ı değil environment secret'ı olmalı. Repo secret'ı olursa repoya yazabilen biri kendi dalındaki bir workflow ile okuyabilir ve onayı atlar.
+- Variables: `STAGING_URL`, `PROD_URL` (`https://` ile başlamalı).
+- `production` environment GitHub'da yoksa GitHub onu korumasız oluşturur ve prod deploy onay beklemez. Merge sonrası ilk koşuda onay ekranının çıktığını kontrol edin.
 
 ### Notlar
 
 - `workflow_run` yalnızca varsayılan daldaki (`main`) `cd.yml` ile çalışır. PR'da tetiklenmez; ilk gerçek deneme merge sonrası olur.
-- Geri alma: Render panelinden önceki deploy'a dönülür ya da deploy hook'u önceki etiketle (`imgURL=ghcr.io/hilalnrtrn/prodos-todo:v1.0.<eski no>`) elle çağrılır.
+- Koşu başlığında etiket ve commit SHA'sı görünür. Onaylamadan önce bunun `main`'in son commit'i olduğuna bakın; eski bir CI koşusu tekrar çalıştırılırsa eski sürüm deploy edilir.
+- Geri alma: Render panelinden önceki deploy'a dönülür. Hook adresi elle kullanılmaz; shell geçmişine veya ekran paylaşımına düşebilir.
+- Bilinen sınır: deploy etiketle (`v1.0.N`) yapılır, etiket değişebilir. CI tekrar çalışırsa aynı etikete yeni derlenmiş imaj yazılır. Digest (`@sha256:`) ile deploy ayrı bir iş olarak planlandı.
