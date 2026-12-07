@@ -47,6 +47,12 @@ Bu yüzden migration'lar geriye dönük uyumlu yazılır:
 
 Böylece eski kod, yeni şemayla da çalışmaya devam eder.
 
+### Bilinen sınır: migration'dan önceki bir sürüme geri dönmek
+
+Konteyner her açılışta `alembic upgrade head` çalıştırır. Veritabanı, eski imajın tanımadığı bir revizyondaysa (ör. `0002`, görev önceliği) eski imaj `Can't locate revision identified by '0002'` hatası verir ve açılmaz. Bu, yerelde eski kodla denenerek doğrulandı.
+
+Yani `0002` canlıya çıktıktan sonra, `0002`'den önceki bir etikete rollback **çalışmaz**. Şema eski kodla uyumludur (`priority` sütununun varsayılan değeri var); engel yalnızca açılıştaki migration komutudur. Kalıcı çözüm ayrı bir işte yapılacak.
+
 ### Notlar
 
 - Rollback, CD ile aynı sırayı (`concurrency: cd`) kullanır; ikisi asla aynı anda çalışmaz.
