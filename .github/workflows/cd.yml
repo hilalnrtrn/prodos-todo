@@ -28,8 +28,19 @@ permissions: {}
 # Aynı anda tek CD koşusu çalışır, çalışan iptal edilmez.
 # GitHub bir grupta en fazla bir bekleyen koşu tutar: daha yenisi gelirse bekleyen eskisi iptal edilir.
 # Prod onayı beklenirken grup dolu kalır.
+# Grup koşula bağlı: PR'ların CI koşuları da CD'yi tetikler. Onların işleri atlanır, ama koşu
+# yine de "cd" grubuna girseydi bekleyen bir CD'yi veya rollback'i iptal edebilirdi.
+# Bu yüzden sadece gerçekten deploy edecek koşular (işlerin if'i ile aynı şartlar) "cd" grubuna girer;
+# diğerleri kendine özel "cd-skip-<run_id>" grubuna gider ve kimseyi iptal etmez.
+# Aşağıdaki ">-" çok satırı tek satıra birleştirir: sonuç tek bir ${{ }} ifadesidir.
 concurrency:
-  group: cd
+  group: >-
+    ${{ (github.event.workflow_run.conclusion == 'success' &&
+    github.event.workflow_run.head_branch == 'main' &&
+    github.event.workflow_run.event == 'push' &&
+    github.event.workflow_run.head_repository.full_name == github.repository &&
+    github.event.workflow_run.path == '.github/workflows/ci.yml')
+    && 'cd' || format('cd-skip-{0}', github.run_id) }}
   cancel-in-progress: false
 
 env:

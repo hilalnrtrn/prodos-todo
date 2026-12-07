@@ -86,3 +86,26 @@ Temiz çıkanlar: script injection yok (`run:` içinde `${{ }}` yok), `permissio
 | 8 | Düşük | `/health`'ten gelen değerler loga workflow komutu sokabilir | Düzeltildi: `tr -cd 'A-Za-z0-9._-'` ve 40 karakter sınırı |
 | 9 | Bilgi | Sağlık adresi http olabilir | Düzeltildi: `https://` şartı ve `--proto '=https'` |
 | 12 | Bilgi | README hook'u elle çağırmayı öneriyordu | Düzeltildi: geri alma Render panelinden |
+
+## Faz 6: Geri alma (2026-12-08)
+
+| Tarih | Ne istedim | Claude ne önerdi | Kararım ve nedeni |
+| --- | --- | --- | --- |
+| 2026-12-08 | `rollback.yml`: `workflow_dispatch`, girdiler tag + environment, etiket `^v1\.0\.[0-9]+$` ile doğrulansın, production onaylı, hook adresi loga düşmesin, /health 3 dk kontrol | Ayrı `validate` işi onaydan önce etiketi doğrulasın (onaylayıcı geçersiz etiket görmez). Tek iş + `environment: ${{ inputs.environment }}`: her environment kendi hook'unu okur. CD ile aynı concurrency grubu (`cd`). Deploy ve sağlık adımları cd.yml'den kopya. README'deki "Render panelinden" notu `docs/runbook.md`'ye yönlendirilsin | Kabul. Bilinen sınır: GHCR'da olmayan bir etiket verilirse Render'ın ne yaptığı doğrulanmadı |
+
+### Güvenlik denetimi: rollback.yml (security-reviewer, 2026-12-08)
+
+Temiz çıkanlar: script injection yok (`run:` içinde `${{ }}` yok), `validate` işi atlatılamıyor (`needs` + deploy işinde aynı kontrol), staging koşusu prod hook'unu okuyamıyor (her environment kendi secret'ı), hook adresi loga düşmüyor, `permissions: {}`.
+
+| # | Seviye | Bulgu | Karar |
+| --- | --- | --- | --- |
+| 1 | Orta | PR CI'ları da CD koşusu başlatır; işleri atlansa da koşu `cd` grubuna girip bekleyen CD/rollback'i iptal edebilir | Düzeltildi: cd.yml'de grup koşula bağlandı, deploy etmeyen koşular `cd-skip-<run_id>` grubunda |
+| 2 | Düşük | Bekleyen koşular birbirini iptal eder, runbook'ta yazmıyordu | Düzeltildi: runbook notu |
+| 3 | Düşük | Ortam adı GitHub ifadesinde harf duyarsız karşılaştırılıyor, beklenmeyen değer geçebilir | Düzeltildi: iki işte birebir `case` kontrolü |
+| 4 | Düşük | Runbook, PR numaralı (imajı olmayan) bir etiket seçtirebilir | Düzeltildi: etiket `deploy-prod` işi yeşil olan koşudan alınır, Packages'ta kontrol edilir |
+| 5 | Düşük | Etiketle deploy, digest yok (cd.yml #4'ün devamı) | Sonra: digest PR'ı rollback.yml'yi de kapsayacak; README'deki bilinen sınır güncellendi |
+| 6 | Düşük | Staging rollback'inde onay yok | Kabul: bilinçli, staging için hız öncelikli; runbook'ta yazılı |
+| 7 | Bilgi | Tek onaylayıcı + self-review engeli acil rollback'i kilitleyebilir | Runbook'a not; ikinci onaylayıcı GitHub ayarı (benim işim) |
+| 8 | Bilgi | Hook'lar repo secret'ı olursa korumalar işe yaramaz | README'ye kontrol adımı; GitHub ayarı (benim işim) |
+| 9 | Bilgi | `version` alanı olmayan eski sürümde sağlık kontrolü hep kırmızı | Runbook notu |
+| 10 | Bilgi | Render imajı çekemezse ne olduğu doğrulanmadı | Runbook: Render panelinde deploy durumuna bak |
