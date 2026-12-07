@@ -1,0 +1,135 @@
+# CD hattı
+# Tetikleyici:
+#   - workflow_run: "CI" workflow'u bittiğinde çalışır. Sadece CI başarılıysa,
+#     main'e push'tan geldiyse ve aynı repodan geldiyse deploy yapılır.
+# Akış: staging'e deploy -> staging /health kontrolü -> production onayı -> prod deploy -> prod /health kontrolü.
+# Kullanılan sırlar (GitHub Secrets):
+#   - secrets.RENDER_STAGING_DEPLOY_HOOK: Render staging deploy hook adresi.
+#   - secrets.RENDER_PROD_DEPLOY_HOOK: Render production deploy hook adresi.
+# Kullanılan değişkenler (GitHub Variables, sır değil):
+#   - vars.STAGING_URL, vars.PROD_URL: sağlık kontrolü yapılacak adresler.
+# Not: workflow_run sadece varsayılan daldaki (main) bu dosyayla çalışır; PR'da tetiklenmez.
+# Üçüncü taraf action yok, checkout yok: sadece bash, curl ve jq (ubuntu-latest'te hazır gelir).
+
+name: CD
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+# Hiç yetki gerekmez: checkout yok, GitHub API'ye istek yok.
+permissions: {}
+
+# Aynı anda tek deploy çalışır; yeni gelen sıraya girer, çalışan iptal edilmez.
+concurrency:
+  group: cd
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/hilalnrtrn/prodos-todo
+  # CI publish ile aynı etiket: CI koşu numarasından üretilir.
+  IMAGE_TAG: v1.0.${{ github.event.workflow_run.run_number }}
+
+jobs:
+  deploy-staging:
+    # Son iki koşulun nedeni: fork'tan "main" adlı daldan açılan bir PR'da da
+    # head_branch == 'main' görünür. event == 'push' ve aynı repo şartı bunu engeller.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Hook adresi içinde anahtar var; adres ve tam istek URL'si asla yazdırılmaz.
+      # Render hook adresinde zaten "?key=..." olduğu için imaj "&imgURL=" ile eklenir.
+      - name: Render staging deploy isteği
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK }}
+        run: |
+          set +x
+          set -euo pipefail
+          if [ -z "${DEPLOY_HOOK:-}" ]; then echo "::error::RENDER_STAGING_DEPLOY_HOOK tanımlı değil"; exit 1; fi
+          img_enc=$(jq -rn --arg v "${IMAGE}:${IMAGE_TAG}" '$v|@uri')
+          curl --silent --show-error --fail -X POST -o /dev/null "${DEPLOY_HOOK}&imgURL=${img_enc}"
+          echo "Deploy isteği gönderildi: ${IMAGE}:${IMAGE_TAG}"
+
+      # /health, version = IMAGE_TAG ve db = ok dönene kadar 15 sn arayla 3 dk denenir.
+      # Veritabanı kapalıyken /health 503 + JSON döner; bu yüzden curl'de --fail yok.
+      # Yanıt gövdesinin tamamı loga yazılmaz, sadece version ve db alanları.
+      - name: Staging sağlık kontrolü
+        env:
+          BASE_URL: ${{ vars.STAGING_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BASE_URL:-}" ]; then echo "::error::STAGING_URL tanımlı değil"; exit 1; fi
+          BASE_URL="${BASE_URL%/}"
+          end=$((SECONDS+180))
+          attempt=0
+          while [ "$SECONDS" -lt "$end" ]; do
+            attempt=$((attempt+1))
+            body=$(curl --silent --max-time 30 "${BASE_URL}/health" || true)
+            version=$(printf '%s' "$body" | jq -r '.version // empty' 2>/dev/null || true)
+            db=$(printf '%s' "$body" | jq -r '.db // empty' 2>/dev/null || true)
+            echo "Deneme ${attempt}: version=${version:-?} db=${db:-?}"
+            if [ "$version" = "$IMAGE_TAG" ] && [ "$db" = "ok" ]; then
+              echo "Sağlıklı"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::3 dakikada ${IMAGE_TAG} sürümü sağlıklı görünmedi"
+          exit 1
+
+  deploy-prod:
+    needs: deploy-staging
+    # Koşullar staging ile aynı (açıklama yukarıda).
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    # GitHub'daki "production" environment: onaylayıcı onay verene kadar bekler.
+    # Onay bekleme süresi timeout-minutes'a sayılmaz.
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Hook adresi içinde anahtar var; adres ve tam istek URL'si asla yazdırılmaz.
+      - name: Render production deploy isteği
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_PROD_DEPLOY_HOOK }}
+        run: |
+          set +x
+          set -euo pipefail
+          if [ -z "${DEPLOY_HOOK:-}" ]; then echo "::error::RENDER_PROD_DEPLOY_HOOK tanımlı değil"; exit 1; fi
+          img_enc=$(jq -rn --arg v "${IMAGE}:${IMAGE_TAG}" '$v|@uri')
+          curl --silent --show-error --fail -X POST -o /dev/null "${DEPLOY_HOOK}&imgURL=${img_enc}"
+          echo "Deploy isteği gönderildi: ${IMAGE}:${IMAGE_TAG}"
+
+      # Staging ile aynı kontrol: 3 dk, 15 sn arayla; gövde loga yazılmaz.
+      - name: Production sağlık kontrolü
+        env:
+          BASE_URL: ${{ vars.PROD_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BASE_URL:-}" ]; then echo "::error::PROD_URL tanımlı değil"; exit 1; fi
+          BASE_URL="${BASE_URL%/}"
+          end=$((SECONDS+180))
+          attempt=0
+          while [ "$SECONDS" -lt "$end" ]; do
+            attempt=$((attempt+1))
+            body=$(curl --silent --max-time 30 "${BASE_URL}/health" || true)
+            version=$(printf '%s' "$body" | jq -r '.version // empty' 2>/dev/null || true)
+            db=$(printf '%s' "$body" | jq -r '.db // empty' 2>/dev/null || true)
+            echo "Deneme ${attempt}: version=${version:-?} db=${db:-?}"
+            if [ "$version" = "$IMAGE_TAG" ] && [ "$db" = "ok" ]; then
+              echo "Sağlıklı"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::3 dakikada ${IMAGE_TAG} sürümü sağlıklı görünmedi"
+          exit 1
