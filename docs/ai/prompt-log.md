@@ -37,3 +37,29 @@ Temiz çıkanlar: git geçmişinde gerçek sır yok; imajın ENV ve katman geçm
 | Tarih | Ne istedim | Claude ne önerdi | Kararım ve nedeni |
 | --- | --- | --- | --- |
 | 2026-12-07 | `docker compose up` sonrası app "failed to resolve host" hatası; gerçek sır dosyası okunmadan kök neden | Parola compose'da URL'nin içine konuyordu; `@ / : # ?` gibi karakterler adresi bozuyor, parolanın bir parçası sunucu adı sanılıyor (sahte parolayla tekrarlandı). Çözüm: URL'de yalnızca `postgresql://`, bağlantı bilgisi `PGHOST/PGUSER/PGPASSWORD/PGDATABASE` ile | Kabul. Parola hiçbir karakter için kaçırma gerektirmiyor; ayrıca hata mesajlarına parola parçası sızması da önleniyor. Bu, denetimdeki 7 numaralı bulguyu kapatıyor |
+
+## Faz 4: CI hattı (2026-12-07)
+
+| Tarih | Ne istedim | Claude ne önerdi | Kararım ve nedeni |
+| --- | --- | --- | --- |
+| 2026-12-07 | `ci.yml`: lint, test, build, audit, trivy, gitleaks + main'de publish; action'lar verdiğim SHA'larla | 7 SHA'yı `gh api` ile etiketlere karşı doğruladı (hepsi eşleşti). Test DB'si için parola yerine `POSTGRES_HOST_AUTH_METHOD: trust` (dosyada sır yok). APP_VERSION iş akışı seviyesinde tek yerde | Kabul. Yeni dal açma önerisini reddettim: mevcut `ci/pipeline` dalında çalışılsın |
+| 2026-12-07 | publish izinleri | Yalnızca `packages: write` yazılırsa checkout okuyamaz; iş seviyesi izin genel izni ezer. `contents: read` + `packages: write` | Kabul. Yeni yetki yine yalnızca packages: write |
+| 2026-12-07 | "Taranan imaj = gönderilen imaj" | Üç derleme aynı Dockerfile ve build-arg ile, GHA önbelleği paylaşılıyor. Byte-byte aynılık için imajı tar olarak taşımak gerekir; listede olmayan upload/download-artifact SHA'larını uydurmadı | Şimdilik değiştirmedim: bilinen sınır (denetim #2) |
+
+### Güvenlik denetimi: ci.yml (security-reviewer)
+
+| # | Seviye | Bulgu | Karar |
+| --- | --- | --- | --- |
+| 1 | Orta | SHA'lar etiketlerle eşleşiyor mu bilinmiyor | Zaten doğrulanmıştı (`gh api .../commits/<etiket>`) |
+| 2 | Orta | publish imajı yeniden derliyor; hash kilidi yok, taranan ile gönderilen farklı olabilir | Şimdilik değiştirilmedi. Bilinen sınır; sonraki iyileştirme: imajı artifact olarak taşımak (build'de tar, trivy ve publish aynı tar'ı kullanır) |
+| 3 | Düşük-Orta | publish GHA önbelleğine güveniyor (main'de çalışan zararlı paket önbelleği zehirleyebilir) | Düzeltildi: publish'te `cache-from` kaldırıldı, `no-cache: true`. Bedeli: yayın derlemesi her seferinde sıfırdan, birkaç dakika daha uzun |
+| 4 | Düşük | checkout token'ı `.git/config`'e yazıyor | Düzeltildi: tüm checkout'larda `persist-credentials: false` |
+| 5 | Düşük | pip-audit sürümsüz | Düzeltildi: `pip-audit==2.10.1` |
+| 6–10 | Bilgi | trust auth (geçici runner), izinler, PR'da push yolu yok, tek sır GITHUB_TOKEN, script injection yok | Değişiklik yok |
+
+Önceki denetimden kapananlar: #4'ün pip-audit kısmı ve #11 (trivy) bu fazla CI'a eklendi. Hash kilidi (#4'ün diğer yarısı) hâlâ açık.
+
+| Tarih | Ne istedim | Claude ne önerdi | Kararım ve nedeni |
+| --- | --- | --- | --- |
+| 2026-12-07 | PR 3'te trivy kırmızı: 7 HIGH (OpenSSL CVE-2026-107494, CVE-2026-124709 → libssl3t64, openssl, openssl-provider-legacy; zstd CVE-2026-124851 → libzstd1). Python paketlerinde açık yok | Taban imajın güncel digest'i sabitliyle aynı, digest güncellemesi işe yaramaz. Düzeltmeler Debian `stable-security`'de var. Runtime aşamasına `apt-get upgrade` ekle; ignore yok çünkü hepsinin düzeltmesi var. Alternatif: sürümle tek tek yükseltme (Debian eski sürümü kaldırınca derleme kırılır) | `apt-get upgrade` kabul. Bedeli: derleme o günkü Debian deposuna bağlı (#2'yi biraz büyütür); yeni digest çıkınca satır kaldırılacak |
+| 2026-12-07 | İmaj boyutu | Yükseltme katmanı +12,8 MB (eski kütüphaneler alt katmanda kalıyor). Katman toplamı: 201,5 → 214,3 MB; `docker images`: 265 → 282 MB. Önceki 189 MB ölçümü bu makinede tekrar elde edilemedi, yöntemi bilinmiyor | 200 MB hedefini bıraktım. Hedef: taban imaj + küçük uygulama katmanı. Açılmış boyut ~214 MB, bunun ~179 MB'ı python:3.12-slim. Güvenlik güncellemeleri +13 MB ekledi, bilinçli takas. |

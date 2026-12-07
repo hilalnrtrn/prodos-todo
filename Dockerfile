@@ -28,6 +28,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 ARG APP_VERSION=dev
 ENV APP_VERSION=$APP_VERSION
 
+# Taban imajın sabitli digest'inde düzeltmesi yayımlanmış Debian güvenlik açıkları var
+# (OpenSSL CVE-2026-107494, CVE-2026-124709; zstd CVE-2026-124851). Paketleri günceller.
+# Yeni digest çıkınca bu satır kaldırılabilir.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 # Root olmayan sistem kullanıcısı (uid 10001), ev dizini yok, giriş kabuğu yok.
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 
