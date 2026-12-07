@@ -33,5 +33,5 @@ Render'ın ücretsiz katmanı boşta kalınca uyur; ilk istek yaklaşık 1 dakik
 
 - `workflow_run` yalnızca varsayılan daldaki (`main`) `cd.yml` ile çalışır. PR'da tetiklenmez; ilk gerçek deneme merge sonrası olur.
 - Koşu başlığında etiket ve commit SHA'sı görünür. Onaylamadan önce bunun `main`'in son commit'i olduğuna bakın; eski bir CI koşusu tekrar çalıştırılırsa eski sürüm deploy edilir.
-- Geri alma: Render panelinden önceki deploy'a dönülür. Hook adresi elle kullanılmaz; shell geçmişine veya ekran paylaşımına düşebilir.
+- Geri alma: `Rollback` iş akışıyla yapılır; adımlar [docs/runbook.md](docs/runbook.md) içinde. Hook adresi elle kullanılmaz; shell geçmişine veya ekran paylaşımına düşebilir.
 - Bilinen sınır: deploy etiketle (`v1.0.N`) yapılır, etiket değişebilir. CI tekrar çalışırsa aynı etikete yeni derlenmiş imaj yazılır. Digest (`@sha256:`) ile deploy ayrı bir iş olarak planlandı.

@@ -86,3 +86,9 @@ Temiz çıkanlar: script injection yok (`run:` içinde `${{ }}` yok), `permissio
 | 8 | Düşük | `/health`'ten gelen değerler loga workflow komutu sokabilir | Düzeltildi: `tr -cd 'A-Za-z0-9._-'` ve 40 karakter sınırı |
 | 9 | Bilgi | Sağlık adresi http olabilir | Düzeltildi: `https://` şartı ve `--proto '=https'` |
 | 12 | Bilgi | README hook'u elle çağırmayı öneriyordu | Düzeltildi: geri alma Render panelinden |
+
+## Faz 6: Geri alma (2026-12-08)
+
+| Tarih | Ne istedim | Claude ne önerdi | Kararım ve nedeni |
+| --- | --- | --- | --- |
+| 2026-12-08 | `rollback.yml`: `workflow_dispatch`, girdiler tag + environment, etiket `^v1\.0\.[0-9]+$` ile doğrulansın, production onaylı, hook adresi loga düşmesin, /health 3 dk kontrol | Ayrı `validate` işi onaydan önce etiketi doğrulasın (onaylayıcı geçersiz etiket görmez). Tek iş + `environment: ${{ inputs.environment }}`: her environment kendi hook'unu okur. CD ile aynı concurrency grubu (`cd`). Deploy ve sağlık adımları cd.yml'den kopya. README'deki "Render panelinden" notu `docs/runbook.md`'ye yönlendirilsin | Kabul. Bilinen sınır: GHCR'da olmayan bir etiket verilirse Render'ın ne yaptığı doğrulanmadı |
