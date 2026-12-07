@@ -33,3 +33,7 @@ Temiz çıkanlar: git geçmişinde gerçek sır yok; imajın ENV ve katman geçm
 | 10 | Bilgi | entrypoint.sh:7 | Migration, uygulamayla aynı DB kullanıcısıyla çalışıyor (DDL yetkisi) | İleride ayrı rol / pre-deploy adımı | Sonra |
 | 11 | Bilgi | Dockerfile:17 | İşletim sistemi paketleri taranmıyor | CI'a trivy/grype; trivy-action SHA ile sabitlensin | CI fazı |
 | 12 | Bilgi | .dockerignore | Kara liste yaklaşımı (`*.pem`, `*.key` vb. yok) | `*` dışla, gerekenleri `!` ile aç | Sonra |
+
+| Tarih | Ne istedim | Claude ne önerdi | Kararım ve nedeni |
+| --- | --- | --- | --- |
+| 2026-12-07 | `docker compose up` sonrası app "failed to resolve host" hatası; gerçek sır dosyası okunmadan kök neden | Parola compose'da URL'nin içine konuyordu; `@ / : # ?` gibi karakterler adresi bozuyor, parolanın bir parçası sunucu adı sanılıyor (sahte parolayla tekrarlandı). Çözüm: URL'de yalnızca `postgresql://`, bağlantı bilgisi `PGHOST/PGUSER/PGPASSWORD/PGDATABASE` ile | Kabul. Parola hiçbir karakter için kaçırma gerektirmiyor; ayrıca hata mesajlarına parola parçası sızması da önleniyor. Bu, denetimdeki 7 numaralı bulguyu kapatıyor |

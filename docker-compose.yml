@@ -29,8 +29,16 @@ services:
       # Sadece bu bilgisayardan erişilir; aynı ağdaki başka cihazlar bağlanamaz.
       - "127.0.0.1:8000:8000"
     environment:
-      # Adres burada değişkenlerden kurulur; "db" iç ağdaki servis adıdır.
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      # Parola URL'nin İÇİNE konmaz: "@ / : # ?" gibi karakterler adresi bozar
+      # ve parolanın bir parçası sunucu adı sanılır. Bunun yerine bağlantı bilgisi
+      # PostgreSQL'in standart PG* değişkenleriyle verilir; psycopg (libpq) bunları
+      # kendisi okur. URL'de yalnızca sürücü kalır. "db" iç ağdaki servis adıdır.
+      DATABASE_URL: postgresql://
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
       APP_VERSION: ${APP_VERSION:-dev}
     depends_on:
       db:
