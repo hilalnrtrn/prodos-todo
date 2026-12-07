@@ -11,8 +11,8 @@ flowchart LR
     stg -->|/health yeşil| ok{Onay}
     ok -->|onaylandı| prod[Render production]
     ghcr -.->|imajı çeker| prod
-    stg --> db[(Neon PostgreSQL)]
-    prod --> db
+    stg --> dbstg[(Neon PostgreSQL<br/>prodos-todo-staging)]
+    prod --> dbprod[(Neon PostgreSQL<br/>prodos-todo-prod)]
     up[UptimeRobot] -->|düzenli istek| health[prod /health]
     health --- prod
 ```
@@ -27,9 +27,9 @@ flowchart LR
 - **Render staging**: önce buraya deploy edilir. `/health` yeşil olmazsa hat durur.
 - **Onay**: production'a çıkmadan önce GitHub'da elle onay verilir.
 - **Render production**: canlı uygulama.
-- **Neon PostgreSQL**: veritabanı. Uygulama bağlantı adresini ortam değişkeninden alır.
+- **Neon PostgreSQL**: veritabanı. Staging ve production ayrı Neon projelerini kullanır: `prodos-todo-staging` ve `prodos-todo-prod`. Her Render servisi kendi bağlantı adresini ortam değişkeninden alır.
 - **UptimeRobot**: production `/health` adresini düzenli yoklar. Uygulama veya veritabanı düşerse haber verir.
 
-Not: Staging ve production'ın aynı Neon veritabanını mı, ayrı veritabanlarını mı kullandığı bu repodan görünmez. Şemada ikisi tek kutu olarak çizildi.
+Veritabanlarının ayrı olması şu anlama gelir: staging'de yapılan denemeler ve staging'de çalışan migration'lar production verisine dokunmaz. Migration production veritabanında ilk kez production deploy'unda çalışır.
 
 Kod tarafında akış: tarayıcı veya istemci → FastAPI (`app/`) → SQLAlchemy → PostgreSQL. Şema değişiklikleri Alembic migration'larıyla (`alembic/`) yapılır ve konteyner açılırken çalışır.

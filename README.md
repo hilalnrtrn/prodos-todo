@@ -93,7 +93,14 @@ Takım büyürse onay sayısı en az 1'e çıkarılmalı ve "Prevent self-review
 
 Görüntüler `docs/screenshots/` klasöründe tutulur.
 
-<!-- Görüntüler eklenince bağlantıları buraya yazılacak. -->
+1. [Actions koşu listesi](docs/screenshots/01-ci-yesil.png): PR'ların ve `main`'in CI koşuları ile CD koşuları yan yana.
+2. [Onay bekleyen CD](docs/screenshots/02-onay-bekliyor.png): `CD v1.0.10` koşusu "Waiting" durumunda, production onayını bekliyor.
+3. [Rollback koşusu](docs/screenshots/03-rollback.png): staging `v1.0.7`'ye geri alındı; `validate` ve `rollback` işleri yeşil.
+4. [UptimeRobot alarmı](docs/screenshots/04-uptimerobot-down.png): production `/health` monitörü "Down" gösteriyor; kontrol 5 dakikada bir.
+5. [Canlı uygulama](docs/screenshots/05-canli-oncelik.png): production'da `v1.0.18`, "Yüksek" öncelikli bir görevle.
+6. [Onaylanmış CD](docs/screenshots/06-cd-onaylandi.png): `CD v1.0.18`; `deploy-staging` ve `deploy-prod` yeşil, production onayı verilmiş.
+7. [main-koruma kuralı](docs/screenshots/07-ruleset-main-koruma.png): ruleset aktif, hedef `main`, bypass listesi boş.
+8. [GHCR paketi](docs/screenshots/08-ghcr-paket.png): `prodos-todo` imajı, `v1.0.7` ve `sha-4452f80` etiketleriyle.
 
 ## GitHub ayarları (elle kurulanlar)
 
