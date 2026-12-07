@@ -1,8 +1,11 @@
 # syntax=docker/dockerfile:1
 
+# Taban imaj etiketle değil digest ile sabit: etiket başka imaja kaydırılsa da aynı imaj gelir.
+# Güncellemek için: docker buildx imagetools inspect python:3.12-slim -> Digest satırı.
+
 # ---------- 1. aşama: builder ----------
 # Bağımlılıkları ayrı bir sanal ortama (venv) kurar. Bu aşama son imaja girmez.
-FROM python:3.12-slim AS builder
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS builder
 
 RUN python -m venv /opt/venv
 
@@ -14,7 +17,7 @@ RUN /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt \
 
 # ---------- 2. aşama: runtime ----------
 # Son imaj: sadece venv + uygulama dosyaları. Derleme artıkları yok.
-FROM python:3.12-slim AS runtime
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
 
 # .pyc yazma, çıktıyı tamponlama, venv'i PATH'in başına koy.
 ENV PYTHONDONTWRITEBYTECODE=1 \

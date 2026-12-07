@@ -2,7 +2,8 @@
 # Değerler .env dosyasından okunur (örnek: .env.example). Sırlar bu dosyaya yazılmaz.
 services:
   db:
-    image: postgres:16-alpine
+    # Digest ile sabit (güncelleme: docker buildx imagetools inspect postgres:16-alpine).
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     environment:
       # :? -> değişken yoksa compose hata verip durur.
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER tanımlı değil, .env dosyasına ekleyin}
@@ -25,7 +26,8 @@ services:
       args:
         APP_VERSION: ${APP_VERSION:-dev}
     ports:
-      - "8000:8000"
+      # Sadece bu bilgisayardan erişilir; aynı ağdaki başka cihazlar bağlanamaz.
+      - "127.0.0.1:8000:8000"
     environment:
       # Adres burada değişkenlerden kurulur; "db" iç ağdaki servis adıdır.
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
