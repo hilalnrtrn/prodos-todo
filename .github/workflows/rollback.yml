@@ -1,0 +1,129 @@
+# Geri alma (rollback) hattı
+# Tetikleyici:
+#   - workflow_dispatch: Actions sekmesinden elle başlatılır. Etiket (ör. v1.0.7) ve ortam seçilir.
+# Akış: etiket doğrulama -> (production ise onay) -> Render deploy isteği -> /health kontrolü.
+# Adımlar cd.yml'deki deploy ve sağlık kontrolü adımlarının kopyasıdır.
+# Kullanılan sırlar (environment secret'ı olarak, repo secret'ı olarak değil):
+#   - staging environment: RENDER_STAGING_DEPLOY_HOOK
+#   - production environment: RENDER_PROD_DEPLOY_HOOK
+# Kullanılan değişkenler (GitHub Variables, sır değil):
+#   - vars.STAGING_URL, vars.PROD_URL: sağlık kontrolü yapılacak https adresleri.
+# Not: workflow_dispatch düğmesi Actions'ta yalnızca dosya varsayılan dalda (main) olunca görünür.
+# Üçüncü taraf action yok, checkout yok: sadece bash, curl ve jq (ubuntu-latest'te hazır gelir).
+
+name: Rollback
+
+# Koşu başlığında ortam ve etiket görünür; onay veren kişi neyi onayladığını buradan görür.
+run-name: Rollback ${{ inputs.environment }} -> ${{ inputs.tag }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Geri dönülecek imaj etiketi, ör. v1.0.7"
+        type: string
+        required: true
+      environment:
+        description: "Hedef ortam"
+        type: choice
+        options:
+          - staging
+          - production
+        required: true
+
+# Hiç yetki gerekmez: checkout yok, GitHub API'ye istek yok.
+permissions: {}
+
+# CD ile aynı grup: iki deploy (CD veya rollback) asla aynı anda çalışmaz, çalışan iptal edilmez.
+# GitHub bir grupta en fazla bir bekleyen koşu tutar: daha yenisi gelirse bekleyen eskisi iptal edilir.
+concurrency:
+  group: cd
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/hilalnrtrn/prodos-todo
+
+jobs:
+  # Onaydan önce çalışır (environment yok): onaylayıcı geçersiz bir etiketi hiç görmez.
+  # Etiket kullanıcıdan gelir; run: içine doğrudan ifade olarak değil, ortam değişkeniyle girer (enjeksiyon olmaz).
+  # Geçersiz etiket loga yazılmaz.
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Etiketi doğrula
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v1\.0\.[0-9]+$ ]]; then echo "::error::Etiket v1.0.N biçiminde olmalı"; exit 1; fi
+          echo "Etiket geçerli"
+
+  rollback:
+    needs: validate
+    # Seçilen environment'ın koruması geçerli: production onay bekler.
+    # Her environment sadece kendi hook secret'ını okuyabilir. Onay bekleme süresi timeout-minutes'a sayılmaz.
+    environment: ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      # Derinlemesine savunma: validate atlatılmış olsa bile deploy'dan önce aynı kontrol.
+      - name: Etiketi tekrar doğrula
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v1\.0\.[0-9]+$ ]]; then echo "::error::Etiket v1.0.N biçiminde olmalı"; exit 1; fi
+          echo "Etiket geçerli"
+
+      # cd.yml ile aynı: hook adresi hiçbir yere yazdırılmaz.
+      # Adres curl'e komut satırından değil, stdin üzerinden ayar olarak verilir (süreç listesinde görünmez).
+      # curl'ün hata metni loga basılmaz (2>/dev/null); sadece HTTP kodu yazılır.
+      # Render hook adresinde zaten "?key=..." olduğu için imaj "&imgURL=" ile eklenir.
+      # --retry yok: tekrar denemek çift deploy başlatabilir.
+      - name: Render deploy isteği
+        env:
+          DEPLOY_HOOK: ${{ inputs.environment == 'production' && secrets.RENDER_PROD_DEPLOY_HOOK || secrets.RENDER_STAGING_DEPLOY_HOOK }}
+          TARGET_ENV: ${{ inputs.environment }}
+        run: |
+          set +x
+          set -euo pipefail
+          if [ "$TARGET_ENV" = "production" ]; then secret_name="RENDER_PROD_DEPLOY_HOOK"; else secret_name="RENDER_STAGING_DEPLOY_HOOK"; fi
+          if [ -z "${DEPLOY_HOOK:-}" ]; then echo "::error::${secret_name} tanımlı değil"; exit 1; fi
+          echo "Geri alınıyor: ${TARGET_ENV} -> ${IMAGE}:${TAG}"
+          img_enc=$(jq -rn --arg v "${IMAGE}:${TAG}" '$v|@uri')
+          code=$(printf 'url = "%s&imgURL=%s"\n' "$DEPLOY_HOOK" "$img_enc" \
+            | curl --silent --max-time 30 --proto '=https' -X POST -o /dev/null -w '%{http_code}' --config - 2>/dev/null) || true
+          if [[ ! "$code" =~ ^2[0-9][0-9]$ ]]; then echo "::error::Deploy isteği başarısız (HTTP ${code:-000})"; exit 1; fi
+          echo "Deploy isteği kabul edildi (HTTP ${code})"
+
+      # cd.yml ile aynı kontrol: /health, version = TAG ve db = ok dönene kadar 15 sn arayla 3 dk denenir.
+      # Veritabanı kapalıyken /health 503 + JSON döner; bu yüzden curl'de --fail yok.
+      # Yanıt gövdesi loga yazılmaz. version ve db dışarıdan gelen veri: yazdırmadan önce
+      # sadece güvenli karakterler bırakılır (loga workflow komutu sokulamasın).
+      - name: Sağlık kontrolü
+        env:
+          BASE_URL: ${{ inputs.environment == 'production' && vars.PROD_URL || vars.STAGING_URL }}
+          TARGET_ENV: ${{ inputs.environment }}
+        run: |
+          set -euo pipefail
+          if [ "$TARGET_ENV" = "production" ]; then var_name="PROD_URL"; else var_name="STAGING_URL"; fi
+          if [ -z "${BASE_URL:-}" ]; then echo "::error::${var_name} tanımlı değil"; exit 1; fi
+          if [[ "$BASE_URL" != https://* ]]; then echo "::error::${var_name} https:// ile başlamalı"; exit 1; fi
+          BASE_URL="${BASE_URL%/}"
+          end=$((SECONDS+180))
+          attempt=0
+          while [ "$SECONDS" -lt "$end" ]; do
+            attempt=$((attempt+1))
+            body=$(curl --silent --max-time 30 --proto '=https' "${BASE_URL}/health" || true)
+            version=$(printf '%s' "$body" | jq -r '.version // empty' 2>/dev/null | tr -cd 'A-Za-z0-9._-' | cut -c1-40 || true)
+            db=$(printf '%s' "$body" | jq -r '.db // empty' 2>/dev/null | tr -cd 'A-Za-z0-9._-' | cut -c1-40 || true)
+            echo "Deneme ${attempt}: version=${version:-?} db=${db:-?}"
+            if [ "$version" = "$TAG" ] && [ "$db" = "ok" ]; then
+              echo "Sağlıklı"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::3 dakikada ${TAG} sürümü sağlıklı görünmedi"
+          exit 1
