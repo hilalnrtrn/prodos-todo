@@ -2,6 +2,10 @@
 
 import os
 
+# Veritabanına bağlanırken en fazla kaç saniye beklenir (adres başına).
+# Kısa tutuyoruz: DB yokken /health ve Docker sağlık kontrolü hızlı cevap versin.
+DB_CONNECT_TIMEOUT = 2
+
 
 class ConfigError(RuntimeError):
     """Zorunlu bir ayar eksik olduğunda fırlatılır."""

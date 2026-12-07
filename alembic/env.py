@@ -5,7 +5,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import create_engine, pool
 
-from app.config import get_database_url
+from app.config import DB_CONNECT_TIMEOUT, get_database_url
 from app.db import Base
 from app.models import Task  # noqa: F401  (modelin metadata'ya kaydolması için)
 
@@ -32,7 +32,11 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     """Veritabanına bağlanıp migration'ları uygular."""
-    connectable = create_engine(get_database_url(), poolclass=pool.NullPool)
+    connectable = create_engine(
+        get_database_url(),
+        poolclass=pool.NullPool,
+        connect_args={"connect_timeout": DB_CONNECT_TIMEOUT},
+    )
     with connectable.connect() as connection:
         context.configure(connection=connection, target_metadata=target_metadata)
         with context.begin_transaction():

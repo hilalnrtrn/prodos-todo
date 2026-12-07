@@ -1,0 +1,50 @@
+# Yerel geliştirme: uygulama + PostgreSQL.
+# Değerler .env dosyasından okunur (örnek: .env.example). Sırlar bu dosyaya yazılmaz.
+services:
+  db:
+    # Digest ile sabit (güncelleme: docker buildx imagetools inspect postgres:16-alpine).
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    environment:
+      # :? -> değişken yoksa compose hata verip durur.
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER tanımlı değil, .env dosyasına ekleyin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD tanımlı değil, .env dosyasına ekleyin}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB tanımlı değil, .env dosyasına ekleyin}
+    volumes:
+      # Veriler konteyner silinse de kalsın.
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # $$ -> değişkeni compose değil, konteynerin kabuğu çözer.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # Port dışarı açılmaz; sadece app servisi iç ağdan erişir.
+
+  app:
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+    ports:
+      # Sadece bu bilgisayardan erişilir; aynı ağdaki başka cihazlar bağlanamaz.
+      - "127.0.0.1:8000:8000"
+    environment:
+      # Parola URL'nin İÇİNE konmaz: "@ / : # ?" gibi karakterler adresi bozar
+      # ve parolanın bir parçası sunucu adı sanılır. Bunun yerine bağlantı bilgisi
+      # PostgreSQL'in standart PG* değişkenleriyle verilir; psycopg (libpq) bunları
+      # kendisi okur. URL'de yalnızca sürücü kalır. "db" iç ağdaki servis adıdır.
+      DATABASE_URL: postgresql://
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+      APP_VERSION: ${APP_VERSION:-dev}
+    depends_on:
+      db:
+        # Postgres hazır olmadan uygulama başlamaz.
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

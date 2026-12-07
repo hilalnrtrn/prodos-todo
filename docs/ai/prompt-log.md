@@ -8,3 +8,32 @@
 | 2026-12-07 | Faz 2: FastAPI to-do API, /health, Alembic, JSON log, HTML arayüz | Plan: dosya yapısı, uçlar, commit sırası; TEST_DATABASE_URL yoksa testler atlansın (skip) | Değiştirdim: skip yerine açık hatayla başarısız olsun, çünkü CI'da testlerin sessizce atlanmasını istemiyorum |
 | 2026-12-07 | Bağımlılıklar | pytest, httpx, ruff requirements.txt içinde | Reddettim: requirements-dev.txt'ye taşındı (`-r requirements.txt`), çalışma imajı test araçlarını taşımasın |
 | 2026-12-07 | Log güvenliği | Uvicorn'un kendi erişim logunu kapat (IP ve sorgu dizgisi yazıyor), /health hatasında sadece hata türünü logla | Kabul. Sorgu dizgisinde token, hata mesajında veritabanı adresi olabilir |
+| 2026-12-07 | Faz 3: çok aşamalı Dockerfile, root olmayan kullanıcı, python ile HEALTHCHECK, compose (app + postgres:16-alpine), kısa connect_timeout, imaj < 200 MB | Plan: devops-engineer ajanı Dockerfile/compose yazsın, ben uygulama kodundaki zaman aşımını düzelteyim, sonunda security-reviewer denetlesin | Kabul |
+| 2026-12-07 | `.env.example` okunamıyordu (`Read(./.env.*)` engeli) | Deny kuralını daralt | Kabul, şartla: `.env` ve `.env.local`, `.env.production` gibi gerçek dosyalar yasak kalsın, ayrı chore commit'i |
+| 2026-12-07 | İmaj 224 MB çıktı (hedef < 200 MB) | İki ölçülmüş seçenek: `uvicorn[standard]` → `uvicorn` + `httptools` (189 MB) ya da venv'deki `.pyc`'leri sil (191 MB); ikisinde de pip imajdan çıkıyor | uvicorn sadeleştirmeyi seçtim: daha az paket = daha az açık yüzeyi; uvloop'suz yavaşlık bu uygulama için önemsiz |
+| 2026-12-07 | DB yokken /health süresi | `connect_timeout` 5 → 2 sn, Alembic'e de eklendi. Ölçüm: ulaşılamayan IP'de 2,0 sn. Compose'da `db` durdurulunca ~4 sn sürüyor, çünkü süre Docker DNS'inin adı çözememesinden geliyor; connect_timeout bunu kapsamıyor | Kabul. Eski 10 sn'nin nedeni (IPv6+IPv4 tahmini) doğrulanmadı |
+
+## Güvenlik denetimi: Faz 3 (security-reviewer, 2026-12-07)
+
+Kapsam: Dockerfile, docker/entrypoint.sh, .dockerignore, .gitattributes, docker-compose.yml, .env.example, requirements.txt, `main..feat/docker` commitleri.
+
+Temiz çıkanlar: git geçmişinde gerçek sır yok; imajın ENV ve katman geçmişinde parola yok; imaja yalnızca `app/`, `alembic/`, `alembic.ini`, `entrypoint.sh` giriyor; konteyner uid 10001 ile çalışıyor; entrypoint ve HEALTHCHECK'te enjeksiyon yolu bulunmadı; loglarda gövde, sorgu dizgisi, IP, adres yok. Bağımlılıklarda bilinen açık var mı: bilinmiyor (pip-audit çalıştırılmadı).
+
+| # | Seviye | Yer | Bulgu | Öneri | Karar |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Orta | docker-compose.yml:28 | `8000:8000` tüm arayüzlere açık, uygulamada kimlik doğrulama yok | `127.0.0.1:8000:8000` | Düzeltildi (0b57ead) |
+| 2 | Orta | Dockerfile:5,17; compose:5 | Taban imajlar etiketle çekiliyor | `@sha256` digest ile sabitle, Dependabot ile güncelle | Düzeltildi (0b57ead): çoklu mimari index digest'i `docker buildx imagetools inspect` ile doğrulandı. Dependabot CI fazında |
+| 3 | Orta | .claude/settings.json | Deny listesi tek tek adlara indi; `.env.prod`, `.env.backup` gibi adlar okunabilir | Daha geniş bir desen ile `.env.example` dışını kapat | Düzeltildi (c363f0f): deny listesi genişletildi + `.claude/hooks/block_env_read.py` PreToolUse kancası `.env.example` dışındaki her `.env*` adını engelliyor. Yan etkisi: komut metninde `.env` geçen her şey (ör. commit mesajı) de engellenir; kabul ettim |
+| 4 | Orta | requirements.txt | Dolaylı bağımlılıklar sabit değil, hash yok | Kilit dosyası + `--require-hashes`, CI'a pip-audit | CI fazı |
+| 5 | Düşük | docker-compose.yml (app) | Sıkılaştırma yok | `read_only`, `tmpfs: /tmp`, `cap_drop: ALL`, `no-new-privileges` | Sonra |
+| 6 | Düşük | docker-compose.yml:9,31 | Parola ortam değişkeninde, `docker inspect` ile görünür | Yerelde kabul; production'da Render sır paneli | Kabul (yerel) |
+| 7 | Düşük | docker-compose.yml:31 | Parolada `@ / : # %` olursa URL bozulur (sızıntı yok) | `.env.example`'a not | Sonra |
+| 8 | Düşük | Dockerfile:1 | `# syntax=docker/dockerfile:1` Docker Hub'dan etiketli imaj çeker | Digest ile sabitle ya da kaldır | Sonra |
+| 9 | Bilgi | docker-compose.yml | `docker compose config` parolayı açık basar | CI'da yalnız `--quiet` | Not alındı |
+| 10 | Bilgi | entrypoint.sh:7 | Migration, uygulamayla aynı DB kullanıcısıyla çalışıyor (DDL yetkisi) | İleride ayrı rol / pre-deploy adımı | Sonra |
+| 11 | Bilgi | Dockerfile:17 | İşletim sistemi paketleri taranmıyor | CI'a trivy/grype; trivy-action SHA ile sabitlensin | CI fazı |
+| 12 | Bilgi | .dockerignore | Kara liste yaklaşımı (`*.pem`, `*.key` vb. yok) | `*` dışla, gerekenleri `!` ile aç | Sonra |
+
+| Tarih | Ne istedim | Claude ne önerdi | Kararım ve nedeni |
+| --- | --- | --- | --- |
+| 2026-12-07 | `docker compose up` sonrası app "failed to resolve host" hatası; gerçek sır dosyası okunmadan kök neden | Parola compose'da URL'nin içine konuyordu; `@ / : # ?` gibi karakterler adresi bozuyor, parolanın bir parçası sunucu adı sanılıyor (sahte parolayla tekrarlandı). Çözüm: URL'de yalnızca `postgresql://`, bağlantı bilgisi `PGHOST/PGUSER/PGPASSWORD/PGDATABASE` ile | Kabul. Parola hiçbir karakter için kaçırma gerektirmiyor; ayrıca hata mesajlarına parola parçası sızması da önleniyor. Bu, denetimdeki 7 numaralı bulguyu kapatıyor |
