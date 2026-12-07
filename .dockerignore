@@ -1,0 +1,25 @@
+# Sırlar: asla imaja girmez
+.env
+.env.*
+
+# Git ve araç dosyaları
+.git
+.gitignore
+.gitattributes
+.venv
+venv
+__pycache__/
+**/__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.claude
+.github
+
+# Çalışma zamanında gerekmeyenler
+tests/
+docs
+requirements-dev.txt
+Dockerfile
+docker-compose.yml
+*.md
