@@ -1,0 +1,40 @@
+# Yerel geliştirme: uygulama + PostgreSQL.
+# Değerler .env dosyasından okunur (örnek: .env.example). Sırlar bu dosyaya yazılmaz.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      # :? -> değişken yoksa compose hata verip durur.
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER tanımlı değil, .env dosyasına ekleyin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD tanımlı değil, .env dosyasına ekleyin}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB tanımlı değil, .env dosyasına ekleyin}
+    volumes:
+      # Veriler konteyner silinse de kalsın.
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # $$ -> değişkeni compose değil, konteynerin kabuğu çözer.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # Port dışarı açılmaz; sadece app servisi iç ağdan erişir.
+
+  app:
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+    ports:
+      - "8000:8000"
+    environment:
+      # Adres burada değişkenlerden kurulur; "db" iç ağdaki servis adıdır.
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      APP_VERSION: ${APP_VERSION:-dev}
+    depends_on:
+      db:
+        # Postgres hazır olmadan uygulama başlamaz.
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
