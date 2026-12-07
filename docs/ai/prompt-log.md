@@ -63,3 +63,9 @@ Temiz çıkanlar: git geçmişinde gerçek sır yok; imajın ENV ve katman geçm
 | --- | --- | --- | --- |
 | 2026-12-07 | PR 3'te trivy kırmızı: 7 HIGH (OpenSSL CVE-2026-107494, CVE-2026-124709 → libssl3t64, openssl, openssl-provider-legacy; zstd CVE-2026-124851 → libzstd1). Python paketlerinde açık yok | Taban imajın güncel digest'i sabitliyle aynı, digest güncellemesi işe yaramaz. Düzeltmeler Debian `stable-security`'de var. Runtime aşamasına `apt-get upgrade` ekle; ignore yok çünkü hepsinin düzeltmesi var. Alternatif: sürümle tek tek yükseltme (Debian eski sürümü kaldırınca derleme kırılır) | `apt-get upgrade` kabul. Bedeli: derleme o günkü Debian deposuna bağlı (#2'yi biraz büyütür); yeni digest çıkınca satır kaldırılacak |
 | 2026-12-07 | İmaj boyutu | Yükseltme katmanı +12,8 MB (eski kütüphaneler alt katmanda kalıyor). Katman toplamı: 201,5 → 214,3 MB; `docker images`: 265 → 282 MB. Önceki 189 MB ölçümü bu makinede tekrar elde edilemedi, yöntemi bilinmiyor | 200 MB hedefini bıraktım. Hedef: taban imaj + küçük uygulama katmanı. Açılmış boyut ~214 MB, bunun ~179 MB'ı python:3.12-slim. Güvenlik güncellemeleri +13 MB ekledi, bilinçli takas. |
+
+## Faz 5: CD hattı (2026-12-08)
+
+| Tarih | Ne istedim | Claude ne önerdi | Kararım ve nedeni |
+| --- | --- | --- | --- |
+| 2026-12-08 | `cd.yml`: CI main'de yeşil bitince staging → /health → onaylı production → /health; etiket `v1.0.<CI run_number>`, hook adresi logda görünmesin, `permissions: {}`, üçüncü taraf action yok | `head_branch == 'main'` kontrolüne `event == 'push'` ve "aynı repo" şartı eklensin (fork'tan "main" adlı daldan PR da `head_branch == 'main'` gösterir). Checkout bile yok, sadece curl + jq. `concurrency: cd`, iptal yok. Sağlık kontrolünde ham gövde yazılmaz, sadece version/db | Kabul. Bilinen sınır: `workflow_run` yalnızca main'deki dosyayla çalışır, ilk gerçek test merge sonrası |
