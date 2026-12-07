@@ -37,3 +37,24 @@ Temiz çıkanlar: git geçmişinde gerçek sır yok; imajın ENV ve katman geçm
 | Tarih | Ne istedim | Claude ne önerdi | Kararım ve nedeni |
 | --- | --- | --- | --- |
 | 2026-12-07 | `docker compose up` sonrası app "failed to resolve host" hatası; gerçek sır dosyası okunmadan kök neden | Parola compose'da URL'nin içine konuyordu; `@ / : # ?` gibi karakterler adresi bozuyor, parolanın bir parçası sunucu adı sanılıyor (sahte parolayla tekrarlandı). Çözüm: URL'de yalnızca `postgresql://`, bağlantı bilgisi `PGHOST/PGUSER/PGPASSWORD/PGDATABASE` ile | Kabul. Parola hiçbir karakter için kaçırma gerektirmiyor; ayrıca hata mesajlarına parola parçası sızması da önleniyor. Bu, denetimdeki 7 numaralı bulguyu kapatıyor |
+
+## Faz 4: CI hattı (2026-12-07)
+
+| Tarih | Ne istedim | Claude ne önerdi | Kararım ve nedeni |
+| --- | --- | --- | --- |
+| 2026-12-07 | `ci.yml`: lint, test, build, audit, trivy, gitleaks + main'de publish; action'lar verdiğim SHA'larla | 7 SHA'yı `gh api` ile etiketlere karşı doğruladı (hepsi eşleşti). Test DB'si için parola yerine `POSTGRES_HOST_AUTH_METHOD: trust` (dosyada sır yok). APP_VERSION iş akışı seviyesinde tek yerde | Kabul. Yeni dal açma önerisini reddettim: mevcut `ci/pipeline` dalında çalışılsın |
+| 2026-12-07 | publish izinleri | Yalnızca `packages: write` yazılırsa checkout okuyamaz; iş seviyesi izin genel izni ezer. `contents: read` + `packages: write` | Kabul. Yeni yetki yine yalnızca packages: write |
+| 2026-12-07 | "Taranan imaj = gönderilen imaj" | Üç derleme aynı Dockerfile ve build-arg ile, GHA önbelleği paylaşılıyor. Byte-byte aynılık için imajı tar olarak taşımak gerekir; listede olmayan upload/download-artifact SHA'larını uydurmadı | Şimdilik kabul; açık soru olarak PR'da duruyor |
+
+### Güvenlik denetimi: ci.yml (security-reviewer)
+
+| # | Seviye | Bulgu | Karar |
+| --- | --- | --- | --- |
+| 1 | Orta | SHA'lar etiketlerle eşleşiyor mu bilinmiyor | Zaten doğrulanmıştı (`gh api .../commits/<etiket>`) |
+| 2 | Orta | publish imajı yeniden derliyor; hash kilidi yok, taranan ile gönderilen farklı olabilir | Açık: karar bekliyor |
+| 3 | Düşük-Orta | publish GHA önbelleğine güveniyor (main'de çalışan zararlı paket önbelleği zehirleyebilir) | Açık: karar bekliyor |
+| 4 | Düşük | checkout token'ı `.git/config`'e yazıyor | Düzeltildi: tüm checkout'larda `persist-credentials: false` |
+| 5 | Düşük | pip-audit sürümsüz | Düzeltildi: `pip-audit==2.10.1` |
+| 6–10 | Bilgi | trust auth (geçici runner), izinler, PR'da push yolu yok, tek sır GITHUB_TOKEN, script injection yok | Değişiklik yok |
+
+Önceki denetimden kapananlar: #4'ün pip-audit kısmı ve #11 (trivy) bu fazla CI'a eklendi. Hash kilidi (#4'ün diğer yarısı) hâlâ açık.
