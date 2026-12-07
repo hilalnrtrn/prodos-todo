@@ -2,6 +2,8 @@
 
 import json
 import logging
+import os
+from urllib.parse import urlsplit
 
 import pytest
 from sqlalchemy.exc import OperationalError
@@ -125,3 +127,66 @@ def test_health_db_error_log_has_only_event_and_type(client, captured):
     request_lines = _request_lines(captured)
     assert len(request_lines) == 1
     assert request_lines[0]["status"] == 503
+
+
+def _url_parts(url: str) -> list[str]:
+    """Bağlantı adresinin kendisi ve loga sızarsa tehlikeli olan parçaları."""
+    parsed = urlsplit(url)
+    parts = [url, parsed.netloc, parsed.hostname, parsed.password]
+    # Boş veya çok kısa parçalar her mesajda geçebilir (ör. "postgresql://"); onları atla.
+    return [p for p in parts if p and len(p) >= 4]
+
+
+# Sahte ama gerçekçi bir adres: ortamdaki adres parolasız olsa bile parola sızıntısı denensin.
+FAKE_DB_URL = "postgresql://todo_admin:Sahte-Parola-42@db.internal.example:5432/todo"
+
+
+class LeakySession:
+    """Mesajında bağlantı adresleri geçen bir DB hatası fırlatır (en kötü durum)."""
+
+    def __init__(self, *urls: str):
+        self.urls = urls
+
+    def scalars(self, *args, **kwargs):
+        detail = "could not connect to " + " / ".join(self.urls)
+        raise OperationalError("SELECT tasks", {"title": "kisisel-veri"}, Exception(detail))
+
+    def close(self):
+        pass
+
+
+def test_db_url_and_query_string_never_logged(client, captured):
+    db_url = os.environ["DATABASE_URL"]
+
+    def _override():
+        yield LeakySession(db_url, FAKE_DB_URL)
+
+    app.dependency_overrides[get_db] = _override
+    try:
+        response = client.get("/tasks?email=ali@example.com&token=xyz789")
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Internal Server Error"}
+
+    assert captured.records, "Hiç log yakalanmadı"
+    secrets = _url_parts(db_url) + _url_parts(FAKE_DB_URL)
+    secrets += ["kisisel-veri", "email", "ali@example.com", "token", "xyz789"]
+    for record in captured.records:
+        message = record.getMessage()
+        leaked = [s for s in secrets if s in message]
+        # Sızan değerin kendisini değil, sadece sayısını yazıyoruz.
+        assert not leaked, f"Logda yasak değer bulundu ({len(leaked)} adet)"
+
+    request_lines = _request_lines(captured)
+    assert len(request_lines) == 1
+    assert request_lines[0]["path"] == "/tasks"
+    assert request_lines[0]["status"] == 500
+
+    error_records = [r for r in captured.records if r.name == "app.error"]
+    assert len(error_records) == 1
+    assert json.loads(error_records[0].getMessage()) == {
+        "event": "unhandled_error",
+        "error_type": "OperationalError",
+    }

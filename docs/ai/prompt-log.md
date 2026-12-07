@@ -109,3 +109,9 @@ Temiz çıkanlar: script injection yok (`run:` içinde `${{ }}` yok), `validate`
 | 8 | Bilgi | Hook'lar repo secret'ı olursa korumalar işe yaramaz | README'ye kontrol adımı; GitHub ayarı (benim işim) |
 | 9 | Bilgi | `version` alanı olmayan eski sürümde sağlık kontrolü hep kırmızı | Runbook notu |
 | 10 | Bilgi | Render imajı çekemezse ne olduğu doğrulanmadı | Runbook: Render panelinde deploy durumuna bak |
+
+## Faz 7: Gözlemlenebilirlik (2026-12-08)
+
+| Tarih | Ne istedim | Claude ne önerdi | Kararım ve nedeni |
+| --- | --- | --- | --- |
+| 2026-12-08 | JSON log biçimini gözden geçir (zaman, yöntem, path, durum, süre); parola, token, DATABASE_URL, kişisel veri, gövde, sorgu dizgisi asla loglanmasın; doğrulayan test; `docs/logging.md` (Render logları, UptimeRobot ile /health) | Biçim zaten doğruydu. Eksik: yakalanmamış hatada istisna dışarı fırlıyor, uvicorn tam traceback basıyordu (DB hata mesajı adres/kişisel veri içerebilir). Düzeltme: middleware hatayı yakalar, `app.error`'a sadece `unhandled_error` + hata türü yazar, istemciye genel 500 döner. Test: mesajında gerçek ve sahte bağlantı adresi geçen DB hatası + `?email=&token=` ile hiçbir logda adres, sorgu dizgisi veya kişisel veri olmadığını doğrular (önce kırmızı, düzeltmeyle yeşil) | Kabul. UptimeRobot ücretsiz plan aralığı ve Render uyku davranışı doğrulanamadığı için dokümanda kesin yazılmadı |
