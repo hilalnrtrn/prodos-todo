@@ -63,3 +63,26 @@ Temiz çıkanlar: git geçmişinde gerçek sır yok; imajın ENV ve katman geçm
 | --- | --- | --- | --- |
 | 2026-12-07 | PR 3'te trivy kırmızı: 7 HIGH (OpenSSL CVE-2026-107494, CVE-2026-124709 → libssl3t64, openssl, openssl-provider-legacy; zstd CVE-2026-124851 → libzstd1). Python paketlerinde açık yok | Taban imajın güncel digest'i sabitliyle aynı, digest güncellemesi işe yaramaz. Düzeltmeler Debian `stable-security`'de var. Runtime aşamasına `apt-get upgrade` ekle; ignore yok çünkü hepsinin düzeltmesi var. Alternatif: sürümle tek tek yükseltme (Debian eski sürümü kaldırınca derleme kırılır) | `apt-get upgrade` kabul. Bedeli: derleme o günkü Debian deposuna bağlı (#2'yi biraz büyütür); yeni digest çıkınca satır kaldırılacak |
 | 2026-12-07 | İmaj boyutu | Yükseltme katmanı +12,8 MB (eski kütüphaneler alt katmanda kalıyor). Katman toplamı: 201,5 → 214,3 MB; `docker images`: 265 → 282 MB. Önceki 189 MB ölçümü bu makinede tekrar elde edilemedi, yöntemi bilinmiyor | 200 MB hedefini bıraktım. Hedef: taban imaj + küçük uygulama katmanı. Açılmış boyut ~214 MB, bunun ~179 MB'ı python:3.12-slim. Güvenlik güncellemeleri +13 MB ekledi, bilinçli takas. |
+
+## Faz 5: CD hattı (2026-12-08)
+
+| Tarih | Ne istedim | Claude ne önerdi | Kararım ve nedeni |
+| --- | --- | --- | --- |
+| 2026-12-08 | `cd.yml`: CI main'de yeşil bitince staging → /health → onaylı production → /health; etiket `v1.0.<CI run_number>`, hook adresi logda görünmesin, `permissions: {}`, üçüncü taraf action yok | `head_branch == 'main'` kontrolüne `event == 'push'` ve "aynı repo" şartı eklensin (fork'tan "main" adlı daldan PR da `head_branch == 'main'` gösterir). Checkout bile yok, sadece curl + jq. `concurrency: cd`, iptal yok. Sağlık kontrolünde ham gövde yazılmaz, sadece version/db | Kabul. Bilinen sınır: `workflow_run` yalnızca main'deki dosyayla çalışır, ilk gerçek test merge sonrası |
+
+### Güvenlik denetimi: cd.yml (security-reviewer, 2026-12-08)
+
+Temiz çıkanlar: script injection yok (`run:` içinde `${{ }}` yok), `permissions: {}`, PR/fork/main dışı koşular deploy edemiyor, secret veya değişken boşsa iş kırmızı oluyor.
+
+| # | Seviye | Bulgu | Karar |
+| --- | --- | --- | --- |
+| 1 | Orta | `production` environment yoksa GitHub korumasız oluşturur, onay beklenmez | GitHub ayarı (benim işim): reviewer, self-review engeli, yalnız `main`. README'ye yazıldı |
+| 2 | Orta | Hook'lar repo secret'ı olursa herhangi bir daldaki workflow okuyabilir, onay atlanır | Düzeltildi: `deploy-staging`'e `environment: staging`; hook'lar environment secret'ı olacak (README) |
+| 3 | Orta | `workflows: ["CI"]` sadece ada bakar | Düzeltildi: `workflow_run.path == '.github/workflows/ci.yml'` şartı |
+| 4 | Orta | Etiketle deploy; CI tekrar çalışırsa aynı etikete farklı imaj yazılır | Sonra: digest ile deploy ayrı PR (ci.yml da değişmeli). README'de bilinen sınır |
+| 5 | Düşük | Eski CI koşusu tekrar çalışırsa eski sürüm deploy edilir; concurrency yorumu yanlıştı | Düzeltildi: `run-name`'de etiket + commit SHA, loga commit yazılıyor, yorum düzeltildi |
+| 6 | Düşük | curl hata metni maskelenmemiş bir hook parçası taşıyabilir; adres komut satırında | Düzeltildi: stderr loga gitmez, sadece HTTP kodu; adres stdin ile `--config -` |
+| 7 | Düşük | Deploy isteğinde zaman aşımı yok | Düzeltildi: `--max-time 30`, `--retry` bilerek yok (çift deploy) |
+| 8 | Düşük | `/health`'ten gelen değerler loga workflow komutu sokabilir | Düzeltildi: `tr -cd 'A-Za-z0-9._-'` ve 40 karakter sınırı |
+| 9 | Bilgi | Sağlık adresi http olabilir | Düzeltildi: `https://` şartı ve `--proto '=https'` |
+| 12 | Bilgi | README hook'u elle çağırmayı öneriyordu | Düzeltildi: geri alma Render panelinden |
