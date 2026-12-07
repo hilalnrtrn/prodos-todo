@@ -58,3 +58,8 @@ Temiz çıkanlar: git geçmişinde gerçek sır yok; imajın ENV ve katman geçm
 | 6–10 | Bilgi | trust auth (geçici runner), izinler, PR'da push yolu yok, tek sır GITHUB_TOKEN, script injection yok | Değişiklik yok |
 
 Önceki denetimden kapananlar: #4'ün pip-audit kısmı ve #11 (trivy) bu fazla CI'a eklendi. Hash kilidi (#4'ün diğer yarısı) hâlâ açık.
+
+| Tarih | Ne istedim | Claude ne önerdi | Kararım ve nedeni |
+| --- | --- | --- | --- |
+| 2026-12-07 | PR 3'te trivy kırmızı: 7 HIGH (OpenSSL CVE-2026-107494, CVE-2026-124709 → libssl3t64, openssl, openssl-provider-legacy; zstd CVE-2026-124851 → libzstd1). Python paketlerinde açık yok | Taban imajın güncel digest'i sabitliyle aynı, digest güncellemesi işe yaramaz. Düzeltmeler Debian `stable-security`'de var. Runtime aşamasına `apt-get upgrade` ekle; ignore yok çünkü hepsinin düzeltmesi var. Alternatif: sürümle tek tek yükseltme (Debian eski sürümü kaldırınca derleme kırılır) | `apt-get upgrade` kabul. Bedeli: derleme o günkü Debian deposuna bağlı (#2'yi biraz büyütür); yeni digest çıkınca satır kaldırılacak |
+| 2026-12-07 | İmaj boyutu | Yükseltme katmanı +12,8 MB (eski kütüphaneler alt katmanda kalıyor). Katman toplamı: 201,5 → 214,3 MB; `docker images`: 265 → 282 MB. Önceki 189 MB ölçümü bu makinede tekrar elde edilemedi, yöntemi bilinmiyor | Açık: 200 MB hedefi karar bekliyor |
