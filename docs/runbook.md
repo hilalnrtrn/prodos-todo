@@ -13,6 +13,12 @@ Etiketler `v1.0.N` biçimindedir. Önceki bir etiketi şu iki yerden bulabilirsi
 - GitHub'da repo sayfası → "Packages" → `prodos-todo` paket sayfası: gönderilmiş tüm etiketler listelenir.
 - Actions sekmesinde eski CD koşuları: başlıkları `CD v1.0.N (...)` şeklindedir. Sorunsuz çalıştığını bildiğiniz son koşunun etiketini alın.
 
+Dikkat:
+
+- Etiketi `deploy-prod` işi yeşil olan bir CD koşusundan alın. PR'ların CI koşuları da numara harcar; o numaralar için imaj yoktur ve o CD koşularında işler atlanmış (skipped) görünür.
+- Seçtiğiniz etiketin "Packages" listesinde olduğunu kontrol edin.
+- `/health` çıktısında `version` alanı olmayan çok eski bir sürüme dönülürse sağlık kontrolü her zaman kırmızı biter (sürüm karşılaştırılamaz).
+
 ### Adımlar
 
 1. GitHub'da repoyu açın, **Actions** sekmesine gidin.
@@ -26,6 +32,7 @@ Etiketler `v1.0.N` biçimindedir. Önceki bir etiketi şu iki yerden bulabilirsi
 9. Koşunun sonundaki **Sağlık kontrolü** adımına bakın:
    - Yeşilse geri alma bitti.
    - Kırmızıysa adımın logundaki `version` ve `db` değerlerine bakın. `version` seçtiğiniz etiket değilse yeni sürüm ayağa kalkmamıştır; `db` `ok` değilse veritabanı bağlantısında sorun vardır.
+   - Kırmızıysa ayrıca Render panelinde deploy durumuna bakın. İmaj çekilemezse Render'ın eski sürümü çalıştırmaya devam edip etmediği doğrulanmadı.
 
 Etiket `v1.0.N` biçiminde değilse koşu onaydan önce, ilk adımda durur.
 
@@ -43,7 +50,10 @@ Böylece eski kod, yeni şemayla da çalışmaya devam eder.
 ### Notlar
 
 - Rollback, CD ile aynı sırayı (`concurrency: cd`) kullanır; ikisi asla aynı anda çalışmaz.
+- GitHub aynı sırada en fazla bir bekleyen koşu tutar. Bekleyen bir CD varken rollback başlatılırsa bekleyen CD iptal olur; tersi de olur (bekleyen rollback varken yeni CD gelirse rollback iptal olur). Bir koşu "Cancelled" görünürse durumu kontrol edip gerekiyorsa yeniden başlatın.
 - Production onayı bekleyen bir CD koşusu varsa rollback onun bitmesini bekler. Önce o CD koşusu reddedilir, sonra rollback çalışır.
+- Production'da tek onaylayıcı varsa ve "Prevent self-review" açıksa, rollback'i başlatan kişi kendi koşusunu onaylayamaz. Acil durumlar için ikinci bir onaylayıcı tanımlayın.
+- Staging rollback'i onay istemez. Bu bilinçli bir tercih: staging'de hız öncelikli.
 - `main`'e yeni bir merge olunca CD yeni sürümü tekrar deploy eder. Yani hata düzeltilmeden `main`'e merge etmeyin; yoksa hatalı sürüm geri gelir.
 - Deploy hook adresi elle kullanılmaz; shell geçmişine veya ekran paylaşımına düşebilir.
 - `workflow_dispatch` ile çalışan iş akışları Actions'ta yalnızca dosya `main` dalında olunca görünür.
