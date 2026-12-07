@@ -52,7 +52,7 @@ Temiz çıkanlar: git geçmişinde gerçek sır yok; imajın ENV ve katman geçm
 | --- | --- | --- | --- |
 | 1 | Orta | SHA'lar etiketlerle eşleşiyor mu bilinmiyor | Zaten doğrulanmıştı (`gh api .../commits/<etiket>`) |
 | 2 | Orta | publish imajı yeniden derliyor; hash kilidi yok, taranan ile gönderilen farklı olabilir | Açık: karar bekliyor |
-| 3 | Düşük-Orta | publish GHA önbelleğine güveniyor (main'de çalışan zararlı paket önbelleği zehirleyebilir) | Açık: karar bekliyor |
+| 3 | Düşük-Orta | publish GHA önbelleğine güveniyor (main'de çalışan zararlı paket önbelleği zehirleyebilir) | Düzeltildi: publish'te `cache-from` kaldırıldı, `no-cache: true`. Bedeli: yayın derlemesi her seferinde sıfırdan, birkaç dakika daha uzun |
 | 4 | Düşük | checkout token'ı `.git/config`'e yazıyor | Düzeltildi: tüm checkout'larda `persist-credentials: false` |
 | 5 | Düşük | pip-audit sürümsüz | Düzeltildi: `pip-audit==2.10.1` |
 | 6–10 | Bilgi | trust auth (geçici runner), izinler, PR'da push yolu yok, tek sır GITHUB_TOKEN, script injection yok | Değişiklik yok |

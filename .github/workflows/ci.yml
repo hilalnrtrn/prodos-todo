@@ -198,7 +198,9 @@ jobs:
           file: ./Dockerfile
           push: true
           build-args: APP_VERSION=${{ env.APP_VERSION }}
-          cache-from: type=gha
+          # Yayın derlemesi önbellek kullanmaz: zehirlenmiş bir önbellek katmanı
+          # GHCR'a giden imaja giremesin. Her şey sıfırdan derlenir.
+          no-cache: true
           tags: |
             ${{ env.IMAGE }}:sha-${{ steps.meta.outputs.short_sha }}
             ${{ env.IMAGE }}:${{ env.APP_VERSION }}
