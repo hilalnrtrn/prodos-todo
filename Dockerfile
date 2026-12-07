@@ -7,8 +7,10 @@ FROM python:3.12-slim AS builder
 RUN python -m venv /opt/venv
 
 # Sadece requirements.txt kopyalanır; kod değişince bağımlılık katmanı önbellekten gelir.
+# Kurulumdan sonra pip venv'den silinir: çalışırken gerekmez, imajı ~13 MB küçültür.
 COPY requirements.txt /tmp/requirements.txt
-RUN /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt
+RUN /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt \
+    && /opt/venv/bin/pip uninstall -y pip
 
 # ---------- 2. aşama: runtime ----------
 # Son imaj: sadece venv + uygulama dosyaları. Derleme artıkları yok.
