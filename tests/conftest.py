@@ -7,6 +7,7 @@
   edilmeden ÖNCE ayarlanır.
 """
 
+import logging
 import os
 from pathlib import Path
 
@@ -64,3 +65,22 @@ def client():
 
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def captured(caplog):
+    """app logger'ı propagate=False olduğu için kök logger'daki caplog onu göremeyebilir.
+
+    caplog'un handler'ı "app" logger'ında yoksa doğrudan oraya bağlanır; varsa (pytest
+    bazı sürümlerde kendisi ekliyor) ikinci kez bağlanmaz, yoksa her kayıt iki kez görünür.
+    """
+    app_logger = logging.getLogger("app")
+    attached = caplog.handler not in app_logger.handlers
+    if attached:
+        app_logger.addHandler(caplog.handler)
+    caplog.set_level(logging.INFO, logger="app")
+    try:
+        yield caplog
+    finally:
+        if attached:
+            app_logger.removeHandler(caplog.handler)

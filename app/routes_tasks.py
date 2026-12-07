@@ -20,7 +20,7 @@ def _get_or_404(db: Session, task_id: int) -> Task:
 
 @router.post("", response_model=TaskOut, status_code=status.HTTP_201_CREATED)
 def create_task(payload: TaskCreate, db: DbSession) -> Task:
-    task = Task(title=payload.title, done=False)
+    task = Task(title=payload.title, priority=payload.priority, done=False)
     db.add(task)
     db.commit()
     db.refresh(task)

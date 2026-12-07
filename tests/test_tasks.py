@@ -14,7 +14,7 @@ def test_create_task_returns_201_and_fields(client):
 
     assert response.status_code == 201
     body = response.json()
-    assert set(body) == {"id", "title", "done", "created_at"}
+    assert set(body) == {"id", "title", "done", "priority", "created_at"}
     assert isinstance(body["id"], int)
     assert body["title"] == "Süt al"
     assert body["done"] is False
@@ -98,6 +98,37 @@ def test_delete_unknown_task_returns_404(client):
     response = client.delete("/tasks/999999")
     assert response.status_code == 404
     assert response.json() == {"detail": "Görev bulunamadı"}
+
+
+def test_create_task_without_priority_defaults_to_medium(client):
+    """Alanı hiç göndermeyen eski istemci de çalışır."""
+    body = _create(client, "Eski istemci")
+    assert body["priority"] == "medium"
+    assert client.get("/tasks").json()[0]["priority"] == "medium"
+
+
+@pytest.mark.parametrize("priority", ["low", "medium", "high"])
+def test_create_task_accepts_each_priority(client, priority):
+    response = client.post("/tasks", json={"title": "Öncelikli iş", "priority": priority})
+
+    assert response.status_code == 201
+    assert response.json()["priority"] == priority
+    assert client.get("/tasks").json()[0]["priority"] == priority
+
+
+@pytest.mark.parametrize("priority", ["urgent", "", None, "High", "orta", 1])
+def test_create_task_rejects_invalid_priority(client, priority):
+    response = client.post("/tasks", json={"title": "Geçersiz", "priority": priority})
+    assert response.status_code == 422
+    assert client.get("/tasks").json() == []
+
+
+def test_complete_task_keeps_priority(client):
+    task = client.post("/tasks", json={"title": "Acil", "priority": "high"}).json()
+
+    response = client.patch(f"/tasks/{task['id']}/complete")
+
+    assert response.json()["priority"] == "high"
 
 
 def test_delete_twice_returns_404_second_time(client):

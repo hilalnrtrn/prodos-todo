@@ -5,32 +5,12 @@ import logging
 import os
 from urllib.parse import urlsplit
 
-import pytest
 from sqlalchemy.exc import OperationalError
 
 from app.db import get_db
 from app.main import app
 
 REQUEST_LOG_KEYS = {"time", "method", "path", "status", "duration_ms"}
-
-
-@pytest.fixture
-def captured(caplog):
-    """app logger'ı propagate=False olduğu için kök logger'daki caplog onu göremeyebilir.
-
-    caplog'un handler'ı "app" logger'ında yoksa doğrudan oraya bağlanır; varsa (pytest
-    bazı sürümlerde kendisi ekliyor) ikinci kez bağlanmaz, yoksa her kayıt iki kez görünür.
-    """
-    app_logger = logging.getLogger("app")
-    attached = caplog.handler not in app_logger.handlers
-    if attached:
-        app_logger.addHandler(caplog.handler)
-    caplog.set_level(logging.INFO, logger="app")
-    try:
-        yield caplog
-    finally:
-        if attached:
-            app_logger.removeHandler(caplog.handler)
 
 
 def _request_lines(caplog) -> list[dict]:
