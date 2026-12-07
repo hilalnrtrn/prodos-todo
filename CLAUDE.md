@@ -18,6 +18,7 @@ Küçük bir görev listesi (to-do) uygulaması. Asıl amaç uygulama değil, on
 - Commit mesajları Conventional Commits: `feat:`, `fix:`, `ci:`, `docs:`, `test:`, `chore:`.
 - Her faz ayrı dal ve ayrı PR. Tek seferde büyük kod yığını yazma.
 - Kod yazmadan önce kısa plan sun, onay bekle.
+- Kullanıcıya her zaman Türkçe ve sade yaz.
 - Yazdığın her dosyayı sonunda sade Türkçe ile açıkla (kullanıcı canlı görüşmede yapay zekâsız anlatacak).
 
 ## Güvenlik kuralları
