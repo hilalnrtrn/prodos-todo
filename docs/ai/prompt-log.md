@@ -21,9 +21,9 @@ Temiz çıkanlar: git geçmişinde gerçek sır yok; imajın ENV ve katman geçm
 
 | # | Seviye | Yer | Bulgu | Öneri | Karar |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Orta | docker-compose.yml:28 | `8000:8000` tüm arayüzlere açık, uygulamada kimlik doğrulama yok | `127.0.0.1:8000:8000` | Bekliyor |
-| 2 | Orta | Dockerfile:5,17; compose:5 | Taban imajlar etiketle çekiliyor | `@sha256` digest ile sabitle, Dependabot ile güncelle | Bekliyor |
-| 3 | Orta | .claude/settings.json | Deny listesi tek tek adlara indi; `.env.prod`, `.env.backup` gibi adlar okunabilir | Daha geniş bir desen ile `.env.example` dışını kapat | Bekliyor |
+| 1 | Orta | docker-compose.yml:28 | `8000:8000` tüm arayüzlere açık, uygulamada kimlik doğrulama yok | `127.0.0.1:8000:8000` | Düzeltildi (0b57ead) |
+| 2 | Orta | Dockerfile:5,17; compose:5 | Taban imajlar etiketle çekiliyor | `@sha256` digest ile sabitle, Dependabot ile güncelle | Düzeltildi (0b57ead): çoklu mimari index digest'i `docker buildx imagetools inspect` ile doğrulandı. Dependabot CI fazında |
+| 3 | Orta | .claude/settings.json | Deny listesi tek tek adlara indi; `.env.prod`, `.env.backup` gibi adlar okunabilir | Daha geniş bir desen ile `.env.example` dışını kapat | Düzeltildi (c363f0f): deny listesi genişletildi + `.claude/hooks/block_env_read.py` PreToolUse kancası `.env.example` dışındaki her `.env*` adını engelliyor. Yan etkisi: komut metninde `.env` geçen her şey (ör. commit mesajı) de engellenir; kabul ettim |
 | 4 | Orta | requirements.txt | Dolaylı bağımlılıklar sabit değil, hash yok | Kilit dosyası + `--require-hashes`, CI'a pip-audit | CI fazı |
 | 5 | Düşük | docker-compose.yml (app) | Sıkılaştırma yok | `read_only`, `tmpfs: /tmp`, `cap_drop: ALL`, `no-new-privileges` | Sonra |
 | 6 | Düşük | docker-compose.yml:9,31 | Parola ortam değişkeninde, `docker inspect` ile görünür | Yerelde kabul; production'da Render sır paneli | Kabul (yerel) |
