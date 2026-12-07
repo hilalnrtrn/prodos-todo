@@ -51,13 +51,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Etiketi doğrula
+      # Ortam adı da birebir kontrol edilir: GitHub ifadelerindeki karşılaştırma (ör. == 'production')
+      # büyük/küçük harfe duyarsız; bash'teki case ise birebir. Geçersiz değer loga yazılmaz.
+      - name: Girdileri doğrula
         env:
           TAG: ${{ inputs.tag }}
+          TARGET_ENV: ${{ inputs.environment }}
         run: |
           set -euo pipefail
           if [[ ! "$TAG" =~ ^v1\.0\.[0-9]+$ ]]; then echo "::error::Etiket v1.0.N biçiminde olmalı"; exit 1; fi
-          echo "Etiket geçerli"
+          case "$TARGET_ENV" in staging|production) ;; *) echo "::error::environment staging veya production olmalı"; exit 1;; esac
+          echo "Girdiler geçerli"
 
   rollback:
     needs: validate
@@ -69,12 +73,16 @@ jobs:
     env:
       TAG: ${{ inputs.tag }}
     steps:
-      # Derinlemesine savunma: validate atlatılmış olsa bile deploy'dan önce aynı kontrol.
-      - name: Etiketi tekrar doğrula
+      # Derinlemesine savunma: validate atlatılmış olsa bile deploy'dan önce aynı kontroller.
+      # Ortam adı bash'te birebir kontrol edilir (GitHub ifade karşılaştırması harf duyarsız).
+      - name: Girdileri tekrar doğrula
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
         run: |
           set -euo pipefail
           if [[ ! "$TAG" =~ ^v1\.0\.[0-9]+$ ]]; then echo "::error::Etiket v1.0.N biçiminde olmalı"; exit 1; fi
-          echo "Etiket geçerli"
+          case "$TARGET_ENV" in staging|production) ;; *) echo "::error::environment staging veya production olmalı"; exit 1;; esac
+          echo "Girdiler geçerli"
 
       # cd.yml ile aynı: hook adresi hiçbir yere yazdırılmaz.
       # Adres curl'e komut satırından değil, stdin üzerinden ayar olarak verilir (süreç listesinde görünmez).
