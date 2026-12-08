@@ -5,40 +5,84 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Görevler</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 520px; margin: 40px auto; padding: 0 16px; color: #222; }
-    h1 { font-size: 1.6rem; margin-bottom: 4px; }
-    #version { color: #888; font-size: .85rem; margin-bottom: 20px; }
-    form { display: flex; gap: 8px; margin-bottom: 16px; }
-    input[type=text] { flex: 1; padding: 8px; font-size: 1rem; border: 1px solid #ccc; border-radius: 6px; }
-    button { padding: 8px 12px; font-size: .95rem; border: 1px solid #ccc; border-radius: 6px; background: #fff; cursor: pointer; }
-    button.primary { background: #2563eb; color: #fff; border-color: #2563eb; }
-    ul { list-style: none; padding: 0; }
-    li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #eee; }
-    li span { flex: 1; }
-    li.done span { text-decoration: line-through; color: #999; }
-    select { padding: 8px; font-size: .95rem; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
-    li span.badge { flex: none; font-size: .75rem; padding: 2px 8px; border-radius: 999px; text-decoration: none; }
-    .badge-low { background: #e5e7eb; color: #374151; }
-    .badge-medium { background: #fef3c7; color: #92400e; }
-    .badge-high { background: #fee2e2; color: #b91c1c; }
-    #error { color: #b91c1c; min-height: 1.2em; }
+    :root {
+      --bg: #f3f5f9; --card: #ffffff; --text: #1e293b; --muted: #64748b; --line: #e2e8f0;
+      --primary: #1d4ed8; --primary-hover: #1e40af; --danger: #b91c1c; --danger-bg: #fef2f2;
+      --low-bg: #e2e8f0; --low-fg: #334155; --med-bg: #fef3c7; --med-fg: #92400e;
+      --high-bg: #fee2e2; --high-fg: #b91c1c; --shadow: 0 1px 3px rgba(15,23,42,.08), 0 8px 24px rgba(15,23,42,.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; --muted: #94a3b8; --line: #334155;
+        --primary: #3b82f6; --primary-hover: #60a5fa; --danger: #fca5a5; --danger-bg: #450a0a;
+        --low-bg: #334155; --low-fg: #e2e8f0; --med-bg: #78350f; --med-fg: #fde68a;
+        --high-bg: #7f1d1d; --high-fg: #fecaca; --shadow: none;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .wrap { max-width: 640px; margin: 0 auto; padding: 40px 16px 64px; }
+    header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+    h1 { font-size: 1.75rem; margin: 0; letter-spacing: -.01em; }
+    #version { color: var(--muted); font-size: .85rem; background: var(--card); border: 1px solid var(--line);
+      padding: 2px 10px; border-radius: 999px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+    form { display: flex; gap: 8px; padding: 16px; margin-bottom: 12px; flex-wrap: wrap; }
+    input[type=text] { flex: 1 1 200px; min-width: 0; }
+    input[type=text], select { padding: 10px 12px; font-size: 1rem; color: var(--text); background: var(--card);
+      border: 1px solid var(--line); border-radius: 8px; font-family: inherit; }
+    button { padding: 10px 14px; font-size: .95rem; font-family: inherit; color: var(--text); background: var(--card);
+      border: 1px solid var(--line); border-radius: 8px; cursor: pointer; transition: background .15s, border-color .15s; }
+    button:hover { border-color: var(--muted); }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 600; }
+    button.primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+    button.danger { color: var(--danger); }
+    button.danger:hover { background: var(--danger-bg); border-color: var(--danger); }
+    :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+    #error { color: var(--danger); background: var(--danger-bg); border-radius: 8px; padding: 0 12px; }
+    #error:not(:empty) { padding: 10px 12px; margin-bottom: 12px; }
+    #summary { color: var(--muted); font-size: .85rem; margin: 0 4px 8px; min-height: 1.3em; }
+    ul { list-style: none; padding: 0; margin: 0; overflow: hidden; }
+    li { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    li:last-child { border-bottom: 0; }
+    li .title { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+    li.done .title { text-decoration: line-through; color: var(--muted); }
+    li.done { opacity: .65; }
+    li .actions { display: flex; gap: 6px; margin-left: auto; }
+    li .badge { flex: none; font-size: .75rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: var(--low-bg); color: var(--low-fg); }
+    li .badge-low { background: var(--low-bg); color: var(--low-fg); }
+    li .badge-medium { background: var(--med-bg); color: var(--med-fg); }
+    li .badge-high { background: var(--high-bg); color: var(--high-fg); }
+    #empty { text-align: center; color: var(--muted); padding: 40px 16px; }
+    #empty strong { display: block; color: var(--text); font-size: 1.05rem; margin-bottom: 4px; }
+    @media (max-width: 480px) { .wrap { padding-top: 24px; } li .actions { width: 100%; } li .actions button { flex: 1; } }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
 <body>
-  <h1>Görevler</h1>
-  <div id="version"></div>
+  <div class="wrap">
+    <header>
+      <h1>Görevler</h1>
+      <div id="version"></div>
+    </header>
 
-  <form id="new-task">
-    <input id="title" type="text" maxlength="200" placeholder="Yeni görev..." required>
-    <select id="priority" aria-label="Öncelik">
-      <option value="low">Düşük</option>
-      <option value="medium" selected>Orta</option>
-      <option value="high">Yüksek</option>
-    </select>
-    <button class="primary" type="submit">Ekle</button>
-  </form>
-  <div id="error"></div>
-  <ul id="list"></ul>
+    <form id="new-task" class="card">
+      <input id="title" type="text" maxlength="200" placeholder="Yeni görev..." aria-label="Görev başlığı" required>
+      <select id="priority" aria-label="Öncelik">
+        <option value="low">Düşük</option>
+        <option value="medium" selected>Orta</option>
+        <option value="high">Yüksek</option>
+      </select>
+      <button class="primary" type="submit">Ekle</button>
+    </form>
+    <div id="error" role="alert"></div>
+    <div id="summary" aria-live="polite"></div>
+    <div class="card">
+      <ul id="list"></ul>
+      <div id="empty" hidden><strong>Henüz görev yok</strong>Yukarıdan ilk görevinizi ekleyin.</div>
+    </div>
+  </div>
 
   <script>
     const list = document.getElementById("list");
@@ -62,6 +106,7 @@
         if (task.done) li.className = "done";
 
         const text = document.createElement("span");
+        text.className = "title";
         text.textContent = task.title; // textContent: kullanıcı metni HTML olarak çalışmaz
 
         const badge = document.createElement("span");
@@ -70,19 +115,30 @@
         badge.textContent = known ? PRIORITY_LABELS[task.priority] : String(task.priority ?? "");
 
         li.append(badge, text);
+        const actions = document.createElement("div");
+        actions.className = "actions";
         if (!task.done) {
           const doneBtn = document.createElement("button");
           doneBtn.textContent = "Tamamla";
+          doneBtn.setAttribute("aria-label", "Tamamla: " + task.title);
           doneBtn.onclick = () => run(() => api("PATCH", `/tasks/${task.id}/complete`));
-          li.append(doneBtn);
+          actions.append(doneBtn);
         }
         const delBtn = document.createElement("button");
+        delBtn.className = "danger";
         delBtn.textContent = "Sil";
+        delBtn.setAttribute("aria-label", "Sil: " + task.title);
         delBtn.onclick = () => run(() => api("DELETE", `/tasks/${task.id}`));
-        li.append(delBtn);
+        actions.append(delBtn);
+        li.append(actions);
 
         list.append(li);
       }
+      const doneCount = tasks.filter((t) => t.done).length;
+      document.getElementById("empty").hidden = tasks.length > 0;
+      document.getElementById("summary").textContent = tasks.length
+        ? `${tasks.length} görev, ${doneCount} tamamlandı`
+        : "";
     }
 
     async function refresh() {
