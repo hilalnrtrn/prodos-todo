@@ -86,7 +86,7 @@ Konteyner her açılışta `python -m app.migrate` çalıştırır:
 
 **v1.0.15 ve öncesindeki imajlara, `0002` (görev önceliği) migration'ı uygulandıktan sonra geri dönülemez.** O imajlar açılışta düz `alembic upgrade head` çalıştırır, `0002`'yi tanımaz ve `Can't locate revision identified by '0002'` hatasıyla açılmaz (yerelde eski kodla denenerek doğrulandı). Zaten yayınlanmış imajlar değiştirilemez.
 
-**En eski güvenli geri dönüş noktası, görev önceliğini ve bu düzeltmeyi getiren PR'ın sürümüdür:** bu PR `main`'e birleştikten sonra `deploy-prod` işi yeşil biten ilk CD koşusunun etiketi (v1.0.16'dan büyük bir `v1.0.N`). Rollback'te bundan daha eski bir etiket seçmeyin.
+**En eski güvenli geri dönüş noktası `v1.0.18`'dir.** Rollback'te bundan daha eski bir etiket seçmeyin.
 
 ### Notlar
 
